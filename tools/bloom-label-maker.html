@@ -40,6 +40,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 .field input,.field select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 10px;height:44px;width:100%}
 .hint{margin:0;font-size:14px;color:var(--muted)}
 .alert{margin:0;font-size:15px;font-weight:600;color:#B3261E}
+.linkbtn{display:inline-flex;align-items:center;text-decoration:none}
+#coaLinkP{margin:0}
+#coaMsg.bad{color:#B3261E;font-weight:600}
+#scanDlg{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:16px;width:min(440px,calc(100vw - 24px))}
+#scanDlg::backdrop{background:rgba(0,0,0,.6)}
+#scanDlg video{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#000;border-radius:6px}
+#scanDlg p{margin:10px 0}
+@media print{#scanDlg{display:none}}
 </style>
 <header class="top">
 <div><h1>Bloom label maker</h1><p>Shelf labels, 2.25 x 2 in. Works offline.</p></div>
@@ -75,6 +83,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="field"><label for="strain">Strain name</label><input id="strain" type="text" maxlength="40"></div>
 <div class="field" id="brandField" hidden><label for="brand" id="brandLabel">Brand (optional)</label><input id="brand" type="text" maxlength="24"></div>
 
+<h2>Fill from a lab report (optional)</h2>
+<p class="hint">Scan the QR code on the package, open the full report, then load its PDF. Strain, total THC and terpenes fill in for you, and every field stays editable. The METRC tag is always typed by hand.</p>
+<div class="actions"><button type="button" class="btn" id="coaScan">Scan QR code</button><button type="button" class="btn" id="coaPdfBtn">Load report PDF</button><input type="file" id="coaPdf" accept="application/pdf,.pdf" hidden></div>
+<p id="coaLinkP" hidden><a class="btn primary linkbtn" id="coaLink" target="_blank" rel="noopener">Open the full report</a></p>
+<p class="hint" id="coaMsg" role="status" hidden></p>
+
 <h2>Lab results</h2>
 <div class="grid">
 <div class="field"><label for="thc">Total THC %</label><input id="thc" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
@@ -101,6 +115,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <p class="alert" id="missing" role="alert" hidden></p>
 <div class="actions"><button type="button" class="btn primary" id="print">Print label</button><button type="button" class="btn" id="clear">Clear form</button></div>
 </form>
+<dialog id="scanDlg" aria-labelledby="scanTitle">
+<p id="scanTitle"><strong>Point the camera at the QR code</strong></p>
+<video id="scanVideo" playsinline muted></video>
+<p class="hint">It closes by itself when the code is read.</p>
+<button type="button" class="btn" id="scanClose">Cancel</button>
+</dialog>
 
 <style>
 .side{flex:1 1 420px;min-width:0;position:sticky;top:16px;display:flex;flex-direction:column;gap:12px}
@@ -459,6 +479,179 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
   $('form').addEventListener('change', render);
   window.addEventListener('resize', scale);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitText);
+
+  // ---------- fill from a lab report ----------
+  // Lab sites do not let other sites read their data, so this works on the report PDF itself:
+  // scan the package QR code to get to the report, download it, then load the PDF here.
+  var VENDOR = 'vendor/', loaded = {};
+  function loadScript(src) {
+    if (!loaded[src]) loaded[src] = new Promise(function (ok, bad) {
+      var el = document.createElement('script'); el.src = src; el.onload = ok;
+      el.onerror = function () { delete loaded[src]; bad(new Error('missing')); };
+      document.head.appendChild(el);
+    });
+    return loaded[src];
+  }
+  function coaSay(text, bad) { $('coaMsg').textContent = text; $('coaMsg').hidden = !text; $('coaMsg').className = bad ? 'hint bad' : 'hint'; }
+  var NEEDS_SITE = 'This part needs the Tool Deck site and a connection the first time. Enter the values by hand for now.';
+
+  // Where a scanned code leads, and the shortest way from there to the PDF.
+  function reportLink(url) {
+    var m = url.match(/confidentlims\.com\/.*?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+    if (m) return { href: 'https://app.confidentlims.com/report/public/pdf/' + m[1].toLowerCase(), how: 'Found a Confident lab report. Open it, tap Download, then come back and choose Load report PDF.' };
+    if (!/^https?:\/\//i.test(url)) return null;
+    if (/\/\/[^\/]*(lcdg\.io|lucidgreen\.io)\//i.test(url)) return { href: url, how: 'Found a LucidID code. Open it, tap Test results, then Download COA, then come back and choose Load report PDF.' };
+    return { href: url, how: 'Found a link. Open it, download the report PDF, then come back and choose Load report PDF.' };
+  }
+  function foundCode(text) {
+    var link = reportLink(String(text).trim());
+    if (!link) { $('coaLinkP').hidden = true; coaSay('That code is not a web link, so there is no report to open.', true); return; }
+    $('coaLink').href = link.href; $('coaLinkP').hidden = false; coaSay(link.how);
+    $('coaLink').focus();
+  }
+
+  var scanStream = null, scanTimer = null;
+  function stopScan() {
+    clearInterval(scanTimer); scanTimer = null;
+    if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
+    if ($('scanDlg').open) $('scanDlg').close();
+  }
+  $('scanDlg').addEventListener('close', stopScan);
+  $('scanClose').addEventListener('click', stopScan);
+  $('coaScan').addEventListener('click', function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { coaSay('This browser cannot use the camera here. Scan the code with your phone camera instead, download the report, then choose Load report PDF.', true); return; }
+    coaSay('Starting the camera\u2026');
+    loadScript(VENDOR + 'jsQR.js').then(function () {
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    }).then(function (stream) {
+      var video = $('scanVideo'), canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+      scanStream = stream; video.srcObject = stream; video.play();
+      $('scanDlg').showModal(); coaSay('');
+      scanTimer = setInterval(function () {
+        if (video.readyState < 2 || !video.videoWidth) return;
+        var k = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * k); canvas.height = Math.round(video.videoHeight * k);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        var hit = window.jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+        if (hit && hit.data) { stopScan(); foundCode(hit.data); }
+      }, 200);
+    }).catch(function (err) {
+      stopScan();
+      coaSay(err && err.message === 'missing' ? NEEDS_SITE :
+        err && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'The camera is blocked for this page. Allow camera access, or scan the code with your phone camera instead.' :
+        'Could not start a camera on this device. Scan the code with your phone camera instead, download the report, then choose Load report PDF.', true);
+    });
+  });
+
+  // Turn a PDF into lines of text, top to bottom, the way they read across the page.
+  function pdfLines(buf) {
+    return loadScript(VENDOR + 'pdf.min.js').then(function () {
+      var lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = VENDOR + 'pdf.worker.min.js';
+      return lib.getDocument({ data: buf }).promise;
+    }).then(function (doc) {
+      var lines = [], n = 1;
+      function next() {
+        if (n > doc.numPages) return lines;
+        return doc.getPage(n++).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+          var rows = {};
+          tc.items.forEach(function (it) { var y = Math.round(it.transform[5]); (rows[y] = rows[y] || []).push([it.transform[4], it.str]); });
+          Object.keys(rows).map(Number).sort(function (a, b) { return b - a; }).forEach(function (y) {
+            var line = rows[y].sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; }).join(' ').replace(/\s+/g, ' ').trim();
+            if (line) lines.push(line);
+          });
+          return next();
+        });
+      }
+      return next();
+    });
+  }
+
+  // Pull the label's numbers out of a certificate of analysis (built against Confident LIMS reports).
+  function parseCoa(lines) {
+    var out = { strain: '', thc: null, terpTotal: null, terps: [] }, i, m;
+    var isNum = function (t) { return /^\d*\.?\d+$/.test(t); };
+    // a results row reads "name [LOQ] percent mg/g"; mg/g is ten times percent, which picks the right pair even when LOQ is missing
+    function rowValue(line) {
+      var tok = line.split(' '), at = -1, k;
+      for (k = 0; k < tok.length; k++) if (isNum(tok[k]) || tok[k] === 'ND' || /^<\s?LOQ$/i.test(tok[k])) { at = k; break; }
+      if (at < 1) return null;
+      var name = tok.slice(0, at).join(' '), nums = [], pctVal = null;
+      for (k = at; k < tok.length && k < at + 3 && isNum(tok[k]); k++) nums.push(parseFloat(tok[k]));
+      for (k = 0; k + 1 < nums.length; k++) if (Math.abs(nums[k + 1] - nums[k] * 10) <= Math.max(0.011, nums[k + 1] * 0.02)) pctVal = nums[k];
+      if (pctVal === null) { if (nums.length < 2 && /\b(ND|<\s?LOQ)\b/i.test(line)) pctVal = 0; else return null; }
+      return { name: name, pct: pctVal };
+    }
+    for (i = 0; i < lines.length; i++) {
+      if (!out.strain && (m = lines[i].match(/\bStrain:\s*(.+)$/))) out.strain = m[1].trim();
+      // the headline tile: the percentage sits on the line above its caption
+      if (out.thc === null && /^Total Potential\b/.test(lines[i]) && lines[i].indexOf('=') < 0) {
+        m = (lines[i].match(/(\d+(?:\.\d+)?)\s*%/) || (i ? lines[i - 1].match(/(\d+(?:\.\d+)?)\s*%/) : null));
+        if (m) out.thc = parseFloat(m[1]);
+      }
+    }
+    if (out.thc === null) {   // no tile found: work it out from the table the same way the lab does
+      var thca = null, d9 = null, r;
+      lines.forEach(function (l) {
+        if (/^THCa\b/.test(l) && thca === null && (r = rowValue(l))) thca = r.pct;
+        if (/^(\u0394|D|d)\s?-?9-THC\b/.test(l) && d9 === null && (r = rowValue(l))) d9 = r.pct;
+      });
+      if (thca !== null || d9 !== null) out.thc = (thca || 0) * 0.877 + (d9 || 0);
+    }
+    var start = -1;
+    for (i = 0; i < lines.length; i++) if (/^Terpenes\b/.test(lines[i])) { start = i; break; }
+    if (start >= 0) {
+      for (i = start + 1; i < lines.length; i++) {
+        if ((m = lines[i].match(/^Total\s+(\d*\.?\d+)\s+\d*\.?\d+/))) { out.terpTotal = parseFloat(m[1]); break; }
+        if (/^(Cannabinoids|Pesticides|Residual Solvents|Microbials|Mycotoxins|Heavy Metals)\b/.test(lines[i])) break;
+        var row = rowValue(lines[i]);
+        if (row && row.pct > 0 && row.name.split(' ').length <= 4 && /[A-Za-z]{4}/.test(row.name)) out.terps.push(row);
+      }
+      out.terps.sort(function (a, b) { return b.pct - a.pct; });
+      if (out.terpTotal === null && out.terps.length) out.terpTotal = out.terps.reduce(function (sum, t) { return sum + t.pct; }, 0);
+    }
+    return out;
+  }
+  window.parseCoa = parseCoa;
+
+  // "β -Caryophyllene" on the report is "Caryophyllene" on the label
+  function terpName(raw) {
+    var n = raw.replace(/\s*-\s*/g, '-').replace(/^(\u03b1|\u0251|\u03b2|\u03b3|\u03b4|alpha|beta|gamma|delta|cis|trans|a|b|d|p)-/i, '').replace(/^\d-/, '').trim(), hit = '';
+    TERPS.forEach(function (t) { if (t.toLowerCase() === n.toLowerCase()) hit = t; });
+    return hit || n;
+  }
+  function setTerp(i, name, value) {
+    var sel = $('t' + i + 'n'), has = false, k;
+    for (k = 0; k < sel.options.length; k++) if (sel.options[k].value === name) has = true;
+    if (name && !has) { var o = document.createElement('option'); o.value = name; o.textContent = name; sel.appendChild(o); }   // a terpene the list did not have
+    sel.value = name; $('t' + i + 'p').value = value;
+  }
+  var two = function (n) { return (Math.round(n * 100) / 100).toFixed(2); };
+  function applyCoa(r, fileName) {
+    var filled = [], notes = [];
+    if (r.strain && !$('strain').value.trim()) { $('strain').value = r.strain.slice(0, 40); filled.push('strain name'); }
+    if (r.thc !== null) { $('thc').value = two(r.thc); filled.push('total THC ' + two(r.thc) + '%'); } else notes.push('No THC result found.');
+    if (r.terps.length) {
+      $('terps').value = two(r.terpTotal); filled.push('total terpenes ' + two(r.terpTotal) + '%');
+      [1, 2, 3].forEach(function (i) { var t = r.terps[i - 1]; setTerp(i, t ? terpName(t.name) : '', t ? two(t.pct) : ''); });
+      filled.push('top ' + Math.min(3, r.terps.length) + ' terpene' + (r.terps.length > 1 ? 's' : ''));
+    } else {   // never leave another product's terpenes sitting on the label
+      var had = $('terps').value || $('t1n').value;
+      $('terps').value = ''; [1, 2, 3].forEach(function (i) { setTerp(i, '', ''); });
+      notes.push('This report has no terpene results' + (had ? ', so the terpene fields were cleared.' : '.'));
+    }
+    render();
+    if (!filled.length) { coaSay('Could not find lab results in ' + fileName + '. Enter them by hand.', true); return; }
+    coaSay('Filled in from ' + fileName + ': ' + filled.join(', ') + '. ' + notes.join(' ') + (notes.length ? ' ' : '') + 'Check them against the report, then type the METRC tag.');
+  }
+  $('coaPdfBtn').addEventListener('click', function () { $('coaPdf').click(); });
+  $('coaPdf').addEventListener('change', function () {
+    var file = this.files && this.files[0]; this.value = '';
+    if (!file) return;
+    coaSay('Reading ' + file.name + '\u2026');
+    file.arrayBuffer().then(pdfLines).then(function (lines) { applyCoa(parseCoa(lines), file.name); }).catch(function (err) {
+      coaSay(err && err.message === 'missing' ? NEEDS_SITE : 'Could not read ' + file.name + '. Check that it is the report PDF, or enter the values by hand.', true);
+    });
+  });
 
   // ---------- product editor ----------
   var NEW = '__new__';
