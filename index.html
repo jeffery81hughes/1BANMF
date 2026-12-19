@@ -76,6 +76,23 @@ iframe{flex:1;border:0;width:100%;min-height:300px;background:var(--hull)}
 .grab{display:inline-block;background:var(--file);color:#06222a;font-weight:600;padding:11px 18px;border-radius:3px;text-decoration:none}
 .grab:hover{background:#8adbe6}
 
+/* upload */
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--seam);border-top:3px solid var(--app);border-radius:3px;padding:22px 24px;width:min(520px,calc(100vw - 24px));font:inherit}
+dialog::backdrop{background:rgba(6,18,24,.7)}
+dialog h2{font-size:24px;font-weight:600;margin:0 0 14px}
+dialog label{display:block;color:var(--dim);font-size:15px;margin:12px 0 4px}
+dialog input[type=text],dialog input[type=password],dialog input[type=file]{width:100%;background:var(--hull);border:1px solid var(--seam);border-radius:3px;color:var(--ink);font:inherit;padding:8px 10px}
+dialog .tick{display:flex;align-items:center;gap:8px;color:var(--ink);margin-top:14px}
+dialog details{margin-top:16px;border-top:1px solid var(--seam);padding-top:12px}
+dialog summary{cursor:pointer}
+dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+dialog .hint{color:var(--dim);font-size:14px;margin:6px 0 0}
+dialog .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+dialog .go{background:var(--app);border-color:var(--app);color:#2a1c00;font-weight:600}
+dialog .go[disabled]{opacity:.5;cursor:default}
+#msg{min-height:1.45em;margin:14px 0 0}
+#msg.bad{color:#ff9a8a}
+
 @media (max-width:760px){
   body{overflow:auto;display:block}
   .deck{display:block}
@@ -92,7 +109,42 @@ iframe{flex:1;border:0;width:100%;min-height:300px;background:var(--hull)}
   <h1><a href="#/" id="site">Tool Deck</a></h1>
   <p class="tally" id="tally"></p>
   <div class="clock" aria-hidden="true"><span id="time"></span><small id="date"></small></div>
+  <button class="btn" type="button" id="up">Upload a tool</button>
 </header>
+
+<dialog id="dlg" aria-labelledby="dlgh">
+  <form id="uf">
+    <h2 id="dlgh">Upload a tool</h2>
+    <label for="ufile">File</label>
+    <input id="ufile" type="file" required>
+    <p class="hint">HTML files run inside the deck. Anything else becomes a download.</p>
+    <label for="uname">Name</label>
+    <input id="uname" type="text" required>
+    <label for="ucat">Category</label>
+    <input id="ucat" type="text" list="cats" placeholder="Utilities">
+    <datalist id="cats"></datalist>
+    <label for="udesc">Description</label>
+    <input id="udesc" type="text" placeholder="What it does, in one line">
+    <label class="tick"><input id="upin" type="checkbox" checked> Pin to the home screen</label>
+    <details id="conn">
+      <summary>GitHub connection</summary>
+      <div class="two">
+        <div><label for="gowner">Account</label><input id="gowner" type="text" required></div>
+        <div><label for="grepo">Repository</label><input id="grepo" type="text" required></div>
+      </div>
+      <label for="gbranch">Branch</label>
+      <input id="gbranch" type="text" required>
+      <label for="gtoken">Access token</label>
+      <input id="gtoken" type="password" required autocomplete="off">
+      <p class="hint">Kept in this browser only and sent only to GitHub. <button type="button" class="btn" id="forget">Forget token</button></p>
+    </details>
+    <p id="msg" role="status"></p>
+    <div class="acts">
+      <button type="button" class="btn" id="ucancel">Close</button>
+      <button type="submit" class="btn go" id="ugo">Upload tool</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="deck">
   <nav class="roster" aria-label="Tools">
@@ -114,8 +166,11 @@ iframe{flex:1;border:0;width:100%;min-height:300px;background:var(--hull)}
   if (site.name) { $('site').textContent = site.name; document.title = site.name; }
 
   function plural(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); }
-  var apps = tools.filter(function(t){ return t.kind === 'app'; }).length;
-  $('tally').textContent = plural(apps, 'app') + ', ' + plural(tools.length - apps, 'download');
+  function drawTally(){
+    var apps = tools.filter(function(t){ return t.kind === 'app'; }).length;
+    $('tally').textContent = plural(apps, 'app') + ', ' + plural(tools.length - apps, 'download');
+  }
+  drawTally();
 
   function tick(){
     var d = new Date();
@@ -197,6 +252,107 @@ iframe{flex:1;border:0;width:100%;min-height:300px;background:var(--hull)}
   });
 
   draw();
+
+  /* ---------- upload: saves the file and the tool list to the GitHub repository ---------- */
+  var KEY = 'tooldeck.github', dlg = $('dlg'), memCfg = {};
+  function readCfg(){ try { return JSON.parse(localStorage.getItem(KEY)) || memCfg; } catch(e){ return memCfg; } }
+  function saveCfg(c){ memCfg = c; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch(e){} }
+  function guess(){
+    var m = location.hostname.match(/^([^.]+)\.github\.io$/), seg = location.pathname.split('/').filter(Boolean)[0];
+    return m ? { owner: m[1], repo: seg && !/\.html?$/.test(seg) ? seg : location.hostname } : {};
+  }
+  function say(text, bad){ $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; }
+  function slug(s){ return s.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tool'; }
+  function toB64(bytes){ var out = '', i; for (i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(out); }
+  function fromB64(b){ var bin = atob(b.replace(/\s/g, '')), a = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new TextDecoder().decode(a); }
+  function size(n){ return n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+
+  function gh(c, path, opts){
+    opts = opts || {};
+    opts.headers = { 'Authorization': 'Bearer ' + c.token, 'Accept': 'application/vnd.github+json' };
+    var url = 'https://api.github.com/repos/' + encodeURIComponent(c.owner) + '/' + encodeURIComponent(c.repo) + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
+    return fetch(opts.method ? url : url + '?ref=' + encodeURIComponent(c.branch), opts).then(function(r){
+      if (r.status === 404 && !opts.method) return null;
+      if (r.status === 401) throw new Error('GitHub rejected the token. Check that it was copied in full and has not expired.');
+      if (r.status === 403 || r.status === 404) throw new Error('GitHub refused access to ' + c.owner + '/' + c.repo + '. Check the names, and that the token has Contents read and write access to this repository.');
+      if (r.status === 409) throw new Error('The repository changed while uploading. Try the upload again.');
+      if (!r.ok) throw new Error('GitHub returned an error (' + r.status + '). Try again in a moment.');
+      return r.json();
+    });
+  }
+  function put(c, path, b64, sha, note){
+    var body = { message: note, content: b64, branch: c.branch };
+    if (sha) body.sha = sha;
+    return gh(c, path, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  $('up').onclick = function(){
+    var c = readCfg(), g = guess();
+    $('gowner').value = c.owner || g.owner || '';
+    $('grepo').value = c.repo || g.repo || '';
+    $('gbranch').value = c.branch || 'main';
+    $('gtoken').value = c.token || '';
+    $('conn').open = !c.token;
+    var seen = {};
+    $('cats').innerHTML = tools.map(function(t){ return t.category; }).filter(function(x){ return x && !seen[x] && (seen[x] = 1); }).map(function(x){ return '<option value="' + esc(x) + '">'; }).join('');
+    say(c.token ? '' : 'First time here: add an access token under GitHub connection.');
+    dlg.showModal();
+  };
+  $('ucancel').onclick = function(){ dlg.close(); };
+  $('forget').onclick = function(){ var c = readCfg(); delete c.token; saveCfg(c); $('gtoken').value = ''; say('Token removed from this browser.'); };
+  $('ufile').onchange = function(){
+    var f = this.files[0];
+    if (f && !$('uname').value) { var n = slug(f.name).replace(/-/g, ' '); $('uname').value = n.charAt(0).toUpperCase() + n.slice(1); }
+  };
+
+  $('uf').addEventListener('submit', function(e){
+    e.preventDefault();
+    var f = $('ufile').files[0]; if (!f) return;
+    var c = { owner: $('gowner').value.trim(), repo: $('grepo').value.trim(), branch: $('gbranch').value.trim(), token: $('gtoken').value.trim() };
+    if (!c.owner || !c.repo || !c.branch || !c.token) { $('conn').open = true; say('Fill in the GitHub connection first.', true); return; }
+    saveCfg(c);
+
+    var isApp = /\.html?$/i.test(f.name);
+    var ext = (f.name.match(/\.[A-Za-z0-9]+$/) || [''])[0].toLowerCase();
+    var dest = (isApp ? 'tools/' : 'downloads/') + slug(f.name) + ext;
+    var name = $('uname').value.trim(), list, site, replaced;
+    $('ugo').disabled = true; say('Uploading ' + f.name + '…');
+
+    f.arrayBuffer().then(function(buf){
+      var bytes = new Uint8Array(buf);
+      if (isApp) {  // keep uploaded pages out of search engines, like the rest of the site
+        var html = new TextDecoder().decode(bytes);
+        if (!/name=["']robots["']/i.test(html)) {
+          var tag = '<meta name="robots" content="noindex,nofollow">';
+          html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function(h){ return h + tag; }) : tag + html;
+          bytes = new TextEncoder().encode(html);
+        }
+      }
+      return gh(c, dest).then(function(old){ replaced = !!old; return put(c, dest, toB64(bytes), old && old.sha, (old ? 'Update ' : 'Add ') + dest); });
+    }).then(function(){
+      say('Updating the tool list…');
+      return gh(c, 'tools.js');
+    }).then(function(tj){
+      var w = { SITE: site, TOOLS: [] };
+      if (tj) new Function('window', fromB64(tj.content))(w);   // your own tools.js, the same file this page already runs
+      site = w.SITE || window.SITE || { name: 'Tool Deck' }; list = w.TOOLS || [];
+      var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      var entry = { id: slug(f.name), name: name, kind: isApp ? 'app' : 'file', path: dest, category: $('ucat').value.trim() || 'Utilities', description: $('udesc').value.trim(), added: today, pinned: $('upin').checked };
+      if (!isApp) entry.size = size(f.size);
+      var at = -1; list.forEach(function(t, i){ if (t.path === dest) at = i; });
+      if (at === -1) { while (list.some(function(t){ return t.id === entry.id; })) entry.id += '-2'; list.push(entry); }
+      else { entry.id = list[at].id; if (list[at].version) entry.version = list[at].version; list[at] = entry; }
+      var text = '// The list of everything on your site. The Upload button rewrites this file;\n// you can also edit it by hand. kind: "app" runs in the deck, "file" is a download.\n\n' +
+        'window.SITE = ' + JSON.stringify(site, null, 2) + ';\n\nwindow.TOOLS = ' + JSON.stringify(list, null, 2) + ';\n';
+      return put(c, 'tools.js', toB64(new TextEncoder().encode(text)), tj && tj.sha, 'List ' + name);
+    }).then(function(){
+      tools = list; drawTally(); draw();
+      $('uf').reset(); $('gowner').value = c.owner; $('grepo').value = c.repo; $('gbranch').value = c.branch; $('gtoken').value = c.token;
+      say((replaced ? 'Replaced ' : 'Uploaded ') + name + '. It goes live in about a minute.');
+    }).catch(function(err){
+      say(err && err.message && err.name !== 'TypeError' ? err.message : 'Could not reach GitHub. Check your connection and try again.', true);
+    }).then(function(){ $('ugo').disabled = false; });
+  });
 })();
 </script>
 </body>
