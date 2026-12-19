@@ -10,6 +10,16 @@ window.SITE = { name: "Tool Deck" };
 
 window.TOOLS = [
   {
+    id: "bloom-label-maker",
+    name: "Bloom label maker",
+    kind: "app",
+    path: "tools/bloom-label-maker.html",
+    category: "Labels",
+    description: "Make and print 2.25 x 2 in shelf labels for flower, vape and concentrate.",
+    added: "2026-12-19",
+    pinned: true
+  },
+  {
     id: "scratchpad",
     name: "Scratchpad",
     kind: "app",
