@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#000000">
+<meta name="build" content="2026-12-19.10">
 <title>Tool Deck</title>
 <style>
 :root{
@@ -35,6 +36,7 @@ a{color:inherit}
 .wx.unset{color:var(--dim);font-size:15px;text-decoration:underline}
 .nav{display:flex;gap:10px}
 #menu{display:none}
+#fresh{border-color:var(--app);color:var(--app)}
 .clock{font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .clock small{color:var(--dim);font-size:14px;margin-left:10px;letter-spacing:0}
 
@@ -177,6 +179,7 @@ dialog .go[disabled]{opacity:.5;cursor:default}
     <button class="wx unset" type="button" id="wx">Add weather</button>
   </div>
   <div class="nav">
+    <button class="btn" type="button" id="fresh" data-ic="refresh" hidden>Update ready</button>
     <button class="btn" type="button" id="menu" data-ic="grid" aria-expanded="false" aria-controls="roster">All tools</button>
     <a class="btn" href="#/organise" data-ic="sliders">Organise</a>
     <button class="btn" type="button" id="up" data-ic="upload">Upload a tool</button>
@@ -709,6 +712,23 @@ function boot(){
     });
   }
 
+
+  /* ---------- self-update: browsers keep an old copy of this page for several minutes, so ask the server directly ---------- */
+  var BUILD = (document.querySelector('meta[name=build]') || {}).content, lastCheck = 0;
+  function checkUpdate(){
+    if (Date.now() - lastCheck < 60000) return; lastCheck = Date.now();
+    fetch(location.pathname, { cache: 'reload' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+      var m = t.match(/name="build" content="([^"]+)"/); if (!m || m[1] === BUILD) return;
+      var tried = null; try { tried = sessionStorage.getItem('tooldeck.tried'); } catch (e) {}
+      var idle = !currentId() && location.hash !== '#/organise' && !dlg.open;
+      // on the home screen, load the new version straight away (once per version, so it can never loop)
+      if (idle && tried !== m[1]) { try { sessionStorage.setItem('tooldeck.tried', m[1]); location.reload(); return; } catch (e) {} }
+      $('fresh').hidden = false;   // busy in a tool, or a plain reload did not take: let the person choose when
+      $('fresh').onclick = function(){ location.replace(location.pathname + '?u=' + Date.now() + location.hash); };
+    }).catch(function(){});
+  }
+  checkUpdate();
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) checkUpdate(); });
 }
 </script>
 </body>
