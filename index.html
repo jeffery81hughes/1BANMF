@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tool Deck</title>
+<style>
+:root{
+  --hull:#10242e;      /* page */
+  --panel:#173340;     /* raised surfaces */
+  --seam:#2b4d5c;      /* lines */
+  --ink:#e3eef0;       /* text */
+  --dim:#9db7bf;       /* secondary text */
+  --app:#f2b33d;       /* amber: runs in the deck */
+  --file:#5cc8d7;      /* cyan: downloads */
+  --face:"Bahnschrift","DIN Alternate","Avenir Next Condensed","Roboto Condensed","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--hull);color:var(--ink);font:16px/1.45 var(--face);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--app);outline-offset:2px}
+
+/* top strip */
+.strip{display:flex;align-items:center;gap:24px;padding:10px 20px;border-bottom:1px solid var(--seam)}
+.strip h1{font-size:20px;font-weight:600;letter-spacing:.02em;margin:0}
+.strip h1 a{text-decoration:none}
+.tally{color:var(--dim);font-size:15px;margin:0}
+.clock{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.clock small{color:var(--dim);font-size:14px;margin-left:10px;letter-spacing:0}
+
+.deck{display:grid;grid-template-columns:290px 1fr;min-height:0}
+
+/* roster */
+.roster{border-right:1px solid var(--seam);display:flex;flex-direction:column;min-height:0}
+.find{padding:14px 14px 10px}
+.find input{width:100%;background:var(--panel);border:1px solid var(--seam);border-radius:3px;color:var(--ink);font:inherit;padding:9px 11px}
+.find input::placeholder{color:var(--dim)}
+.list{overflow:auto;padding:0 8px 16px;flex:1}
+.list h2{font-size:14px;font-weight:400;color:var(--dim);margin:16px 8px 4px}
+.list a{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:8px;padding:8px;border-radius:3px;text-decoration:none}
+.list a:hover{background:var(--panel)}
+.list a[aria-current=page]{background:var(--panel);box-shadow:inset 3px 0 0 var(--k)}
+.lamp{width:8px;height:8px;border-radius:50%;background:var(--k)}
+.list .kind{color:var(--dim);font-size:13px}
+.app{--k:var(--app)} .file{--k:var(--file)}
+.none{color:var(--dim);padding:8px 16px}
+.none button{background:none;border:0;color:var(--ink);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+
+/* stage */
+.stage{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:auto}
+.home{padding:28px 32px 40px}
+.home h2{font-size:34px;font-weight:600;line-height:1.1;margin:0 0 6px}
+.home>p{color:var(--dim);margin:0 0 26px;max-width:60ch}
+.bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.bay{background:var(--panel);border:1px solid var(--seam);border-top:3px solid var(--k);padding:16px 18px 18px;text-decoration:none;display:flex;flex-direction:column;gap:6px;min-height:150px}
+.bay:hover{border-color:var(--k)}
+.bay strong{font-size:21px;font-weight:600;line-height:1.2}
+.bay span{color:var(--dim);font-size:15px}
+.bay em{font-style:normal;margin-top:auto;color:var(--k);font-size:15px}
+
+.bar{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--seam);flex-wrap:wrap}
+.bar h2{font-size:18px;font-weight:600;margin:0}
+.bar p{color:var(--dim);margin:0;font-size:15px;flex:1;min-width:12ch}
+.btn{background:none;border:1px solid var(--seam);border-radius:3px;color:var(--ink);font:inherit;font-size:15px;padding:6px 12px;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+iframe{flex:1;border:0;width:100%;min-height:300px;background:var(--hull)}
+
+.sheet{padding:28px 32px;max-width:640px}
+.sheet h2{font-size:34px;font-weight:600;margin:0 0 6px;line-height:1.1}
+.sheet>p{color:var(--dim);margin:0 0 22px}
+.sheet dl{display:grid;grid-template-columns:auto 1fr;gap:6px 24px;margin:0 0 26px;font-variant-numeric:tabular-nums}
+.sheet dt{color:var(--dim)}
+.sheet dd{margin:0}
+.grab{display:inline-block;background:var(--file);color:#06222a;font-weight:600;padding:11px 18px;border-radius:3px;text-decoration:none}
+.grab:hover{background:#8adbe6}
+
+@media (max-width:760px){
+  body{overflow:auto;display:block}
+  .deck{display:block}
+  .roster{border-right:0;border-bottom:1px solid var(--seam)}
+  .list{max-height:38vh}
+  .tally{display:none}
+  .home,.sheet{padding:22px 18px}
+  iframe{height:75vh;flex:none}
+}
+</style>
+</head>
+<body>
+<header class="strip">
+  <h1><a href="#/" id="site">Tool Deck</a></h1>
+  <p class="tally" id="tally"></p>
+  <div class="clock" aria-hidden="true"><span id="time"></span><small id="date"></small></div>
+</header>
+
+<div class="deck">
+  <nav class="roster" aria-label="Tools">
+    <div class="find"><input id="q" type="search" placeholder="Find a tool (press /)" aria-label="Find a tool" autocomplete="off"></div>
+    <div class="list" id="list"></div>
+  </nav>
+  <main class="stage" id="stage"></main>
+</div>
+
+<script src="tools.js"></script>
+<script>
+(function(){
+  var site = window.SITE || {}, tools = window.TOOLS || [];
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  var word = { app: 'app', file: 'download' };
+  var q = '';
+
+  if (site.name) { $('site').textContent = site.name; document.title = site.name; }
+
+  function plural(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); }
+  var apps = tools.filter(function(t){ return t.kind === 'app'; }).length;
+  $('tally').textContent = plural(apps, 'app') + ', ' + plural(tools.length - apps, 'download');
+
+  function tick(){
+    var d = new Date();
+    $('time').textContent = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    $('date').textContent = d.toLocaleDateString([], {weekday:'short', day:'numeric', month:'short'});
+  }
+  tick(); setInterval(tick, 1000);
+
+  function currentId(){ var m = location.hash.match(/^#\/t\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; }
+  function matches(t){
+    if (!q) return true;
+    return (t.name + ' ' + (t.description || '') + ' ' + (t.category || '')).toLowerCase().indexOf(q) !== -1;
+  }
+
+  function drawList(){
+    var id = currentId(), shown = tools.filter(matches), groups = {}, order = [];
+    shown.forEach(function(t){ var c = t.category || 'Other'; if (!groups[c]) { groups[c] = []; order.push(c); } groups[c].push(t); });
+    order.sort();
+    var html = order.map(function(c){
+      return '<h2>' + esc(c) + '</h2>' + groups[c].map(function(t){
+        return '<a class="' + esc(t.kind) + '" href="#/t/' + encodeURIComponent(t.id) + '"' + (t.id === id ? ' aria-current="page"' : '') + '>' +
+          '<span class="lamp"></span><span>' + esc(t.name) + '</span><span class="kind">' + (word[t.kind] || '') + '</span></a>';
+      }).join('');
+    }).join('');
+    if (!tools.length) html = '<p class="none">No tools yet. Add your first one in tools.js.</p>';
+    else if (!shown.length) html = '<p class="none">Nothing matches "' + esc(q) + '". <button type="button" id="clear">Clear the search</button></p>';
+    $('list').innerHTML = html;
+    var c = $('clear'); if (c) c.onclick = function(){ $('q').value = ''; q = ''; drawList(); if (!currentId()) drawStage(); $('q').focus(); };
+  }
+
+  function drawStage(){
+    var id = currentId(), stage = $('stage');
+    var t = id && tools.filter(function(x){ return x.id === id; })[0];
+    if (id && !t) { location.hash = '#/'; return; }
+
+    if (!t) {
+      var pool = q ? tools.filter(matches) : tools.filter(function(x){ return x.pinned; });
+      if (!q && !pool.length) pool = tools;
+      stage.innerHTML = '<section class="home"><h2>' + (q ? 'Matching tools' : 'On deck') + '</h2>' +
+        '<p>' + (q ? plural(pool.length, 'result') + ' for "' + esc(q) + '".' : 'Your pinned tools. Apps run right here; downloads save to this device.') + '</p>' +
+        '<div class="bays">' + pool.map(function(x){
+          return '<a class="bay ' + esc(x.kind) + '" href="#/t/' + encodeURIComponent(x.id) + '"><strong>' + esc(x.name) + '</strong>' +
+            '<span>' + esc(x.description) + '</span><em>' + (x.kind === 'app' ? 'Open app' : 'View download') + '</em></a>';
+        }).join('') + '</div></section>';
+      return;
+    }
+
+    if (t.kind === 'app') {
+      stage.innerHTML = '<div class="bar"><h2>' + esc(t.name) + '</h2><p>' + esc(t.description) + '</p>' +
+        '<a class="btn" href="' + esc(t.path) + '" target="_blank" rel="noopener">Open in its own tab</a>' +
+        '<a class="btn" href="#/">Close</a></div>' +
+        '<iframe title="' + esc(t.name) + '" src="' + esc(t.path) + '"></iframe>';
+    } else {
+      var file = String(t.path).split('/').pop();
+      var rows = [['File', file], ['Version', t.version], ['Size', t.size], ['Added', t.added]]
+        .filter(function(r){ return r[1]; })
+        .map(function(r){ return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
+      stage.innerHTML = '<section class="sheet file"><h2>' + esc(t.name) + '</h2><p>' + esc(t.description) + '</p>' +
+        '<dl>' + rows + '</dl><a class="grab" href="' + esc(t.path) + '" download>Download ' + esc(file) + '</a></section>';
+    }
+  }
+
+  function draw(){ drawList(); drawStage(); }
+  window.addEventListener('hashchange', draw);
+
+  $('q').addEventListener('input', function(e){
+    q = e.target.value.trim().toLowerCase();
+    drawList();
+    if (!currentId()) drawStage();
+  });
+
+  document.addEventListener('keydown', function(e){
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+    if (e.key === '/' && !typing) { e.preventDefault(); $('q').focus(); }
+    if (e.key === 'Escape') {
+      if (document.activeElement === $('q') && $('q').value) { $('q').value = ''; q = ''; draw(); }
+      else if (currentId()) location.hash = '#/';
+    }
+  });
+
+  draw();
+})();
+</script>
+</body>
+</html>
