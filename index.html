@@ -220,6 +220,7 @@ dialog .go[disabled]{opacity:.5;cursor:default}
 
     if (t.kind === 'app') {
       stage.innerHTML = '<div class="bar"><h2>' + esc(t.name) + '</h2><p>' + esc(t.description) + '</p>' +
+        '<a class="btn" href="' + esc(t.path) + '" download>Download</a>' +
         '<a class="btn" href="' + esc(t.path) + '" target="_blank" rel="noopener">Open in its own tab</a>' +
         '<a class="btn" href="#/">Close</a></div>' +
         '<iframe title="' + esc(t.name) + '" src="' + esc(t.path) + '"></iframe>';

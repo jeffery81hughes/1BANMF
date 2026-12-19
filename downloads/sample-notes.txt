@@ -1,2 +1,0 @@
-This is a sample download. Replace it with your own files:
-drop a file into the downloads folder, then add an entry for it in tools.js.

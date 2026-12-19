@@ -28,27 +28,5 @@ window.TOOLS = [
     description: "A notepad that saves itself in this browser.",
     added: "2026-12-19",
     pinned: true
-  },
-  {
-    id: "timestamp",
-    name: "Timestamp converter",
-    kind: "app",
-    path: "tools/timestamp.html",
-    category: "Utilities",
-    description: "Turn a Unix timestamp into a date, or a date into a timestamp.",
-    added: "2026-12-19",
-    pinned: true
-  },
-  {
-    id: "sample-notes",
-    name: "Sample download",
-    kind: "file",
-    path: "downloads/sample-notes.txt",
-    category: "Utilities",
-    description: "A placeholder file that shows how downloads appear.",
-    version: "1.0",
-    size: "1 KB",
-    added: "2026-12-19",
-    pinned: true
   }
 ];
