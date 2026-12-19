@@ -175,7 +175,8 @@ dialog .go[disabled]{opacity:.5;cursor:default}
       <input id="gbranch" type="text" required>
       <label for="gtoken">Access token</label>
       <input id="gtoken" type="password" required autocomplete="off">
-      <p class="hint">Kept in this browser only and sent only to GitHub. <button type="button" class="btn" id="forget">Forget token</button></p>
+      <p class="hint">Kept in this browser only and sent only to GitHub. </p>
+      <p class="hint"><button type="button" class="btn" id="keep">Save connection</button> <button type="button" class="btn" id="forget">Forget token</button></p>
     </details>
     <p id="msg" role="status"></p>
     <div class="acts">
@@ -351,6 +352,13 @@ dialog .go[disabled]{opacity:.5;cursor:default}
   };
   $('ucancel').onclick = function(){ dlg.close(); };
   $('forget').onclick = function(){ var c = readCfg(); delete c.token; saveCfg(c); $('gtoken').value = ''; say('Token removed from this browser.'); };
+  $('keep').onclick = function(){
+    var c = { owner: $('gowner').value.trim(), repo: $('grepo').value.trim(), branch: $('gbranch').value.trim(), token: $('gtoken').value.trim() };
+    if (!c.owner || !c.repo || !c.branch || !c.token) { say('Fill in the account, repository, branch and token first.', true); return; }
+    say('Checking with GitHub…');
+    gh(c, 'tools.js').then(function(){ saveCfg(c); say('Connection saved. Upload and Organise can now save to ' + c.owner + '/' + c.repo + '.'); })
+      .catch(function(err){ say(err && err.message && err.name !== 'TypeError' ? err.message : 'Could not reach GitHub. Check your connection and try again.', true); });
+  };
   $('ufile').onchange = function(){
     var f = this.files[0];
     if (f && !$('uname').value) { var n = slug(f.name).replace(/-/g, ' '); $('uname').value = n.charAt(0).toUpperCase() + n.slice(1); }
