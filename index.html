@@ -194,9 +194,25 @@ dialog .go[disabled]{opacity:.5;cursor:default}
   <main class="stage" id="stage"></main>
 </div>
 
-<script src="tools.js"></script>
 <script>
+// Load the tool list fresh on every visit, so a saved change is never hidden by the browser's cached copy.
 (function(){
+  var s = document.createElement('script');
+  s.src = 'tools.js?v=' + Date.now();
+  s.onload = s.onerror = boot;
+  document.head.appendChild(s);
+})();
+
+function boot(){
+  // A change saved from this browser takes about a minute to publish. Until the published list catches up, show the saved one.
+  var PEND = 'tooldeck.pending';
+  try {
+    var pend = JSON.parse(localStorage.getItem(PEND));
+    if (pend && Date.now() - pend.at < 5 * 60 * 1000 && JSON.stringify(window.TOOLS) !== JSON.stringify(pend.tools)) { window.TOOLS = pend.tools; window.SITE = pend.site; }
+    else localStorage.removeItem(PEND);
+  } catch (e) {}
+  function remember(st, list){ try { localStorage.setItem(PEND, JSON.stringify({ at: Date.now(), site: st, tools: list })); } catch (e) {} }
+
   var site = window.SITE || {}, tools = window.TOOLS || [];
   var $ = function(id){ return document.getElementById(id); };
   var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
@@ -405,7 +421,7 @@ dialog .go[disabled]{opacity:.5;cursor:default}
         'window.SITE = ' + JSON.stringify(site, null, 2) + ';\n\nwindow.TOOLS = ' + JSON.stringify(list, null, 2) + ';\n';
       return put(c, 'tools.js', toB64(new TextEncoder().encode(text)), tj && tj.sha, 'List ' + name);
     }).then(function(){
-      tools = list; drawTally(); draw();
+      tools = list; remember(site, list); drawTally(); draw();
       $('uf').reset(); $('gowner').value = c.owner; $('grepo').value = c.repo; $('gbranch').value = c.branch; $('gtoken').value = c.token;
       say((replaced ? 'Replaced ' : 'Uploaded ') + name + '. It goes live in about a minute.');
     }).catch(function(err){
@@ -556,7 +572,7 @@ dialog .go[disabled]{opacity:.5;cursor:default}
         });
       }, Promise.resolve());
     }).then(function(){
-      tools = list; site = newSite; busy = false;
+      tools = list; site = newSite; busy = false; remember(newSite, list);
       drawTally(); startDraft(); orgMsg = 'Saved. The site updates in about a minute.'; draw();
     }).catch(function(err){
       busy = false; orgBad = true;
@@ -564,7 +580,7 @@ dialog .go[disabled]{opacity:.5;cursor:default}
       drawOrganiser();
     });
   }
-})();
+}
 </script>
 </body>
 </html>
