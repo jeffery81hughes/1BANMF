@@ -30,7 +30,12 @@ a{color:inherit}
 .strip h1{font-size:20px;font-weight:600;letter-spacing:.02em;margin:0}
 .strip h1 a{text-decoration:none}
 .tally{color:var(--dim);font-size:15px;margin:0}
-.clock{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.now{margin-left:auto;display:flex;align-items:baseline;gap:18px}
+.wx{background:none;border:0;color:var(--ink);font:inherit;font-size:18px;padding:2px 0;cursor:pointer;white-space:nowrap}
+.wx.unset{color:var(--dim);font-size:15px;text-decoration:underline}
+.nav{display:flex;gap:10px}
+#menu{display:none}
+.clock{font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .clock small{color:var(--dim);font-size:14px;margin-left:10px;letter-spacing:0}
 
 .deck{display:grid;grid-template-columns:290px 1fr;min-height:0}
@@ -131,8 +136,20 @@ dialog .go[disabled]{opacity:.5;cursor:default}
 @media (max-width:760px){
   body{overflow:auto;display:block}
   .deck{display:block}
-  .roster{border-right:0;border-bottom:1px solid var(--seam)}
-  .list{max-height:38vh}
+  .strip{padding:10px 14px;gap:10px 12px}
+  .strip h1{font-size:18px;flex:1}
+  .now{gap:12px}
+  .clock{font-size:17px}
+  .clock small{display:none}
+  .wx{font-size:16px}
+  .nav{width:100%}
+  .nav .btn{flex:1;text-align:center;padding:9px 6px}
+  #menu{display:block}
+  #menu[aria-expanded=true]{border-color:var(--app);color:var(--app)}
+  .roster{display:none;border-right:0;border-bottom:1px solid var(--seam)}
+  .menu .roster{display:flex}
+  .list{max-height:60vh}
+  .list a{padding:11px 8px}
   .tally{display:none}
   .home,.sheet,.org{padding:22px 18px}
   .row{grid-template-columns:1fr auto auto auto}
@@ -146,9 +163,15 @@ dialog .go[disabled]{opacity:.5;cursor:default}
 <header class="strip">
   <h1><a href="#/" id="site">Tool Deck</a></h1>
   <p class="tally" id="tally"></p>
-  <div class="clock" aria-hidden="true"><span id="time"></span><small id="date"></small></div>
-  <a class="btn" href="#/organise">Organise</a>
-  <button class="btn" type="button" id="up">Upload a tool</button>
+  <div class="now">
+    <div class="clock" aria-hidden="true"><span id="time"></span><small id="date"></small></div>
+    <button class="wx unset" type="button" id="wx">Add weather</button>
+  </div>
+  <div class="nav">
+    <button class="btn" type="button" id="menu" aria-expanded="false" aria-controls="roster">All tools</button>
+    <a class="btn" href="#/organise">Organise</a>
+    <button class="btn" type="button" id="up">Upload a tool</button>
+  </div>
 </header>
 
 <dialog id="dlg" aria-labelledby="dlgh">
@@ -187,7 +210,7 @@ dialog .go[disabled]{opacity:.5;cursor:default}
 </dialog>
 
 <div class="deck">
-  <nav class="roster" aria-label="Tools">
+  <nav class="roster" id="roster" aria-label="Tools">
     <div class="find"><input id="q" type="search" placeholder="Find a tool (press /)" aria-label="Find a tool" autocomplete="off"></div>
     <div class="list" id="list"></div>
   </nav>
@@ -301,6 +324,45 @@ function boot(){
   }
 
   function draw(){ drawList(); drawStage(); }
+
+  // phone: the tool list lives behind the "All tools" button so the home screen comes first
+  function setMenu(open){ document.body.classList.toggle('menu', open); $('menu').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  $('menu').onclick = function(){ var open = !document.body.classList.contains('menu'); setMenu(open); if (open) window.scrollTo(0, 0); };
+  window.addEventListener('hashchange', function(){ setMenu(false); });
+  $('list').addEventListener('click', function(e){ if (e.target.closest('a')) setMenu(false); });
+
+  // weather: current conditions from Open-Meteo for a location saved in this browser
+  (function(){
+    var WHERE = 'tooldeck.where', wx = $('wx'), spot = null, timer;
+    var useF = /-US$/i.test(navigator.language || '');
+    function words(c){
+      return c === 0 ? 'Clear' : c === 1 ? 'Mostly clear' : c === 2 ? 'Partly cloudy' : c === 3 ? 'Overcast' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' :
+        c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorm';
+    }
+    function show(text, unset, label){ wx.textContent = text; wx.className = 'wx' + (unset ? ' unset' : ''); wx.setAttribute('aria-label', label || text); }
+    function load(){
+      if (!spot) return;
+      fetch('https://api.open-meteo.com/v1/forecast?latitude=' + spot.lat + '&longitude=' + spot.lon + '&current=temperature_2m,weather_code' + (useF ? '&temperature_unit=fahrenheit' : ''))
+        .then(function(r){ if (!r.ok) throw 0; return r.json(); })
+        .then(function(d){
+          var t = Math.round(d.current.temperature_2m), w = words(d.current.weather_code);
+          show(t + '\u00b0 ' + w, false, 'Weather: ' + t + ' degrees ' + (useF ? 'Fahrenheit' : 'Celsius') + ', ' + w.toLowerCase() + '. Press to update your location.');
+        })
+        .catch(function(){ if (wx.classList.contains('unset')) show('Weather unavailable', true); });
+    }
+    function locate(){
+      if (!navigator.geolocation) { show('Weather needs location', true); return; }
+      show('Finding you\u2026', true);
+      navigator.geolocation.getCurrentPosition(function(p){
+        spot = { lat: p.coords.latitude.toFixed(2), lon: p.coords.longitude.toFixed(2) };   // rounded to about a kilometre
+        try { localStorage.setItem(WHERE, JSON.stringify(spot)); } catch (e) {}
+        load(); clearInterval(timer); timer = setInterval(load, 15 * 60 * 1000);
+      }, function(){ show(spot ? wx.textContent : 'Allow location for weather', !spot); if (spot) load(); }, { maximumAge: 600000, timeout: 15000 });
+    }
+    wx.onclick = locate;
+    try { spot = JSON.parse(localStorage.getItem(WHERE)); } catch (e) {}
+    if (spot && spot.lat) { show('\u2026', true, 'Loading weather'); load(); timer = setInterval(load, 15 * 60 * 1000); } else spot = null;
+  })();
   var draft, orgMsg, orgBad, drag, refocus, busy;
   window.addEventListener('hashchange', draw);
 
