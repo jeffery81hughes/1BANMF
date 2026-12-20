@@ -79,8 +79,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="grid">
 <div class="field"><label for="thc" id="thcLabel">Total THC %</label><input id="thc" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
 <div class="field" data-layout="pct"><label for="terps">Total terpenes %</label><input id="terps" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
-<div class="field" data-layout="mg" hidden><label for="perPiece">THC per piece mg (optional)</label><input id="perPiece" type="number" inputmode="decimal" min="0" max="9999" step="0.01"></div>
-<div class="field" data-layout="mg" hidden><label for="pieces">Pieces in package (optional)</label><input id="pieces" type="number" inputmode="numeric" min="0" max="999" step="1"></div>
+<div class="field" data-layout="mg" hidden><label for="perPiece">THC per serving mg (optional)</label><input id="perPiece" type="number" inputmode="decimal" min="0" max="9999" step="0.01"></div>
+<div class="field" data-layout="mg" hidden><label for="pieces">Servings in package (optional)</label><input id="pieces" type="number" inputmode="numeric" min="0" max="999" step="1"></div>
 <div class="field" data-layout="mg" hidden><label for="cbd">Total CBD mg (optional)</label><input id="cbd" type="number" inputmode="decimal" min="0" max="9999" step="0.01"></div>
 </div>
 
@@ -175,11 +175,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="l-mid" id="midMg" hidden>
 <div class="l-left">
 <div><div class="l-cap">TOTAL THC</div><div class="l-thc"><b id="mThc"></b><span>mg</span></div></div>
-<div class="l-tt"><span class="l-cap">PER PIECE</span><b id="mPer"></b></div>
+<div class="l-tt"><span class="l-cap">PER SERVING</span><b id="mPer"></b></div>
 </div>
 <div class="l-right">
 <div class="l-cap">PACKAGE</div>
-<div class="l-kv"><span>PIECES</span><b id="mPieces"></b></div>
+<div class="l-kv"><span>SERVINGS</span><b id="mPieces"></b></div>
 <div class="l-kv"><span>CBD</span><b id="mCbd"></b></div>
 <div class="l-kv"></div>
 </div>
@@ -222,7 +222,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
 <div class="field"><label for="pMode">Top of the card shows</label>
 <select id="pMode"><option value="tier">The tier name, like GOLD on flower</option><option value="name">The product name, with the tier in a box beside it</option><option value="brand">The brand, with the tier in a box beside it</option></select></div>
 <div class="field"><label for="pLayout">Card layout</label>
-<select id="pLayout"><option value="pct">Percent: THC % and terpenes</option><option value="mg">Milligrams: THC mg, per piece, pieces, CBD</option></select></div>
+<select id="pLayout"><option value="pct">Percent: THC % and terpenes</option><option value="mg">Milligrams: THC mg, per serving, servings, CBD</option></select></div>
 <h3>Tiers and header colors</h3>
 <div class="tiers" id="pTiers"></div>
 <div><button type="button" class="btn" id="addTier">Add tier</button></div>
@@ -257,7 +257,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     { name: 'Concentrate', mode: 'brand', brand: true, weights: ['.5g', '1g', '2g'],
       tiers: ['Badder', 'Shatter', 'Wax', 'Crumble', 'Sugar', 'Live Resin', 'Rosin', 'Diamonds'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES },
-    { name: 'Edible', mode: 'brand', brand: true, layout: 'mg', weights: ['50mg', '100mg', '200mg', '500mg'],
+    { name: 'Edible', mode: 'brand', brand: true, layout: 'mg', weights: ['10mg', '20mg', '25mg', '50mg', '100mg', '200mg', '500mg'],
       tiers: ['Gummies', 'Chocolate', 'Baked Goods', 'Hard Candy', 'Mints', 'Drink', 'Capsules'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES }
   ];
@@ -333,8 +333,15 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
           localStorage.setItem(KEY, JSON.stringify(got));
           localStorage.setItem(KEY + '.edible', '1');
         }
+        // One time: an Edible product still on its first strength list gets the smaller sizes too.
+        if (!localStorage.getItem(KEY + '.edibleSizes')) {
+          got.forEach(function (p) { if (p.name === 'Edible' && p.weights.join() === '50mg,100mg,200mg,500mg') p.weights = DEFAULTS[3].weights.slice(); });
+          localStorage.setItem(KEY, JSON.stringify(got));
+          localStorage.setItem(KEY + '.edibleSizes', '1');
+        }
         return clean(got);
       }
+      localStorage.setItem(KEY + '.edibleSizes', '1');
       localStorage.setItem(KEY + '.edible', '1');
       localStorage.setItem(KEY + '.plainHeaders', '1');
       localStorage.setItem(KEY + '.concentrateBrand', '1');
@@ -367,7 +374,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     $('brandLabel').textContent = p && p.mode === 'brand' ? 'Brand' : 'Brand (optional)';
     var mg = !!(p && p.layout === 'mg');
     Array.prototype.forEach.call(document.querySelectorAll('[data-layout]'), function (el) { el.hidden = (el.getAttribute('data-layout') === 'mg') !== mg; });
-    $('weightLabel').textContent = mg ? 'Package strength' : 'Weight';
+    $('weightLabel').textContent = mg ? 'Package strength (optional)' : 'Weight';
     $('strainLabel').textContent = mg ? 'Flavor or name' : 'Strain name';
     $('thcLabel').textContent = mg ? 'Total THC mg' : 'Total THC %';
     $('thc').max = mg ? '9999' : '99.99';
@@ -495,8 +502,8 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     var need = [['product', 'Product'], ['tier', 'Tier'], ['weight', 'Weight'], ['type', 'Type'], ['strain', 'Strain name'], ['thc', 'Total THC'], ['metrc', 'METRC tag']];
     var pNow = find($('product').value);
     if (pNow && pNow.mode === 'brand') need.splice(1, 0, ['brand', 'Brand']);
-    if (pNow && pNow.layout === 'mg') need = need.filter(function (n) { return n[0] !== 'type'; }).map(function (n) {
-      return n[0] === 'weight' ? ['weight', 'Package strength'] : n[0] === 'strain' ? ['strain', 'Flavor or name'] : n;
+    if (pNow && pNow.layout === 'mg') need = need.filter(function (n) { return n[0] !== 'type' && n[0] !== 'weight'; }).map(function (n) {
+      return n[0] === 'strain' ? ['strain', 'Flavor or name'] : n;
     });
     var miss = need.filter(function (n) { return !$(n[0]).value.trim(); }).map(function (n) { return n[1]; });
     if (miss.length) {
