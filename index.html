@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#000000">
-<meta name="build" content="2026-12-20.1">
+<meta name="build" content="2026-12-20.2">
 <title>Tool Deck</title>
 <style>
 :root{
@@ -375,7 +375,7 @@ function boot(){
         '<a class="btn" href="' + esc(t.path) + '" download>' + ico('download') + 'Download</a>' +
         '<a class="btn" href="' + esc(t.path) + '" target="_blank" rel="noopener">' + ico('external') + 'Open in its own tab</a>' +
         '<a class="btn" href="#/">' + ico('x') + 'Close</a></div>' +
-        '<iframe title="' + esc(t.name) + '" src="' + esc(t.path) + '"></iframe>';
+        '<iframe title="' + esc(t.name) + '" src="' + esc(t.path + (t.path.indexOf('?') < 0 ? '?' : '&') + 'build=' + encodeURIComponent((document.querySelector('meta[name=build]') || {}).content || '')) + '"></iframe>';
     } else {
       var file = String(t.path).split('/').pop();
       var rows = [['File', file], ['Version', t.version], ['Size', t.size], ['Added', t.added]]
