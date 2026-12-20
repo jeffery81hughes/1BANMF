@@ -258,7 +258,10 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
       tiers: ['Badder', 'Shatter', 'Wax', 'Crumble', 'Sugar', 'Live Resin', 'Rosin', 'Diamonds'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES },
     { name: 'Edible', mode: 'brand', brand: true, layout: 'mg', weights: ['10mg', '20mg', '25mg', '50mg', '100mg', '200mg', '500mg'],
-      tiers: ['Gummies', 'Chocolate', 'Baked Goods', 'Hard Candy', 'Mints', 'Drink', 'Capsules'].map(function (n) { return { name: n, color: PLAIN }; }),
+      tiers: ['Gummies', 'Chocolate', 'Baked Goods', 'Hard Candy', 'Mints', 'Capsules'].map(function (n) { return { name: n, color: PLAIN }; }),
+      types: BASE_TYPES },
+    { name: 'Beverage', mode: 'brand', brand: true, layout: 'mg', weights: ['5mg', '10mg', '25mg', '50mg', '100mg'],
+      tiers: ['Soda', 'Seltzer', 'Lemonade', 'Tea', 'Shot', 'Syrup', 'Drink Mix'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES }
   ];
   var TERPS = ['Myrcene', 'Limonene', 'Caryophyllene', 'Pinene', 'Linalool', 'Humulene', 'Terpinolene', 'Ocimene', 'Bisabolol', 'Terpineol', 'Nerolidol', 'Farnesene', 'Valencene', 'Camphene', 'Guaiol'];
@@ -339,8 +342,19 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
           localStorage.setItem(KEY, JSON.stringify(got));
           localStorage.setItem(KEY + '.edibleSizes', '1');
         }
+        // One time: add the Beverage product, and take Drink off an Edible tier list that is still the original one.
+        if (!localStorage.getItem(KEY + '.beverage')) {
+          got.forEach(function (p) {
+            if (p.name === 'Edible' && p.tiers.map(function (t) { return t.name; }).join() === 'Gummies,Chocolate,Baked Goods,Hard Candy,Mints,Drink,Capsules')
+              p.tiers = p.tiers.filter(function (t) { return t.name !== 'Drink'; });
+          });
+          if (!got.some(function (p) { return p.name === 'Beverage'; })) got.push(JSON.parse(JSON.stringify(DEFAULTS[4])));
+          localStorage.setItem(KEY, JSON.stringify(got));
+          localStorage.setItem(KEY + '.beverage', '1');
+        }
         return clean(got);
       }
+      localStorage.setItem(KEY + '.beverage', '1');
       localStorage.setItem(KEY + '.edibleSizes', '1');
       localStorage.setItem(KEY + '.edible', '1');
       localStorage.setItem(KEY + '.plainHeaders', '1');
