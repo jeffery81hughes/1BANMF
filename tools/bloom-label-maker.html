@@ -63,9 +63,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <h2>Product</h2>
 <div class="grid">
 <div class="field"><label for="product">Product</label><select id="product"></select></div>
-<div class="field"><label for="tier">Tier</label><select id="tier"></select></div>
+<div class="field"><label for="tier" id="tierLabel">Tier</label><select id="tier"></select></div>
 <div class="field"><label for="weight" id="weightLabel">Weight</label><select id="weight"></select></div>
-<div class="field"><label for="type" id="typeLabel">Type</label>
+<div class="field" data-layout="pct mg"><label for="type" id="typeLabel">Type</label>
 <select id="type"></select></div>
 <div class="field" id="domField" hidden><label for="dom">Dominance (optional)</label>
 <select id="dom"><option value="">(none)</option><option value="Indica">Indica dominant</option><option value="Sativa">Sativa dominant</option></select></div>
@@ -75,8 +75,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="field"><label for="strain" id="strainLabel">Strain name</label><input id="strain" type="text" maxlength="40"></div>
 <div class="field" id="brandField" hidden><label for="brand" id="brandLabel">Brand (optional)</label><input id="brand" type="text" maxlength="24"></div>
 
-<h2>Lab results</h2>
-<div class="grid">
+<h2 data-layout="pct mg">Lab results</h2>
+<div class="grid" data-layout="pct mg">
 <div class="field"><label for="thc" id="thcLabel">Total THC %</label><input id="thc" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
 <div class="field" data-layout="pct"><label for="terps">Total terpenes %</label><input id="terps" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
 <div class="field" data-layout="mg" hidden><label for="perPiece">THC per serving mg (optional)</label><input id="perPiece" type="number" inputmode="decimal" min="0" max="9999" step="0.01"></div>
@@ -95,8 +95,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="field"><label for="t3n">Terpene 3</label><select id="t3n"></select></div>
 <div class="field"><label for="t3p">%</label><input id="t3p" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div></div>
 
-<h2>Tracking and price</h2>
-<div class="grid">
+<h2 data-layout="bundle" hidden>Bundle pricing, out the door</h2>
+<div class="grid" data-layout="bundle" hidden>
+<div class="field"><label for="b1">Price for 1 $</label><input id="b1" type="number" inputmode="decimal" min="0" max="9999.99" step="0.01"></div>
+<div class="field"><label for="b2">Price for 2 $ (optional)</label><input id="b2" type="number" inputmode="decimal" min="0" max="9999.99" step="0.01"></div>
+<div class="field"><label for="b3">Price for 3 $ (optional)</label><input id="b3" type="number" inputmode="decimal" min="0" max="9999.99" step="0.01"></div>
+</div>
+
+<h2 data-layout="pct mg">Tracking and price</h2>
+<div class="grid" data-layout="pct mg">
 <div class="field"><label for="metrc">METRC tag, last 5 digits</label><input id="metrc" type="text" inputmode="numeric" maxlength="5"></div>
 <div class="field"><label for="price">Out-the-door price $ (optional)</label><input id="price" type="number" inputmode="decimal" min="0" max="9999.99" step="0.01"></div>
 </div>
@@ -143,6 +150,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 .note-head .btn{height:36px;padding:0 12px;font-size:14px;background:#FFF9D2;color:#2A2510;border-color:#D8C85A}
 .note textarea{font:inherit;font-size:15px;line-height:1.45;color:#2A2510;background:transparent;border:0;resize:vertical;min-height:150px;width:100%;padding:0}
 .note textarea::placeholder{color:#6E6535}
+.l-bundle{flex-direction:column;gap:0}
+.l-brow{flex:1;display:flex;align-items:center;justify-content:space-between;white-space:nowrap;border-top:2px solid #C9CDD4}
+.l-brow:first-of-type{border-top:0}
+.l-brow span{font-size:46px;font-weight:700;letter-spacing:1px}
+.l-brow b{font-size:72px;font-weight:800;line-height:1}
 .l-kv{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;white-space:nowrap}
 .l-kv span{font-size:30px;font-weight:600;letter-spacing:1px}
 .l-kv b{font-size:38px;font-weight:800}
@@ -184,7 +196,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="l-kv"></div>
 </div>
 </div>
-<div class="l-foot"><span id="lMetrc"></span><span id="lBrand"></span><span id="lPrice" hidden><small>OTD</small><b id="lPriceVal"></b></span></div>
+<div class="l-mid l-bundle" id="midBundle" hidden>
+<div class="l-cap">OUT THE DOOR PRICE</div>
+<div class="l-brow" id="bRow1"><span>1 FOR</span><b id="bVal1"></b></div>
+<div class="l-brow" id="bRow2"><span>2 FOR</span><b id="bVal2"></b></div>
+<div class="l-brow" id="bRow3"><span>3 FOR</span><b id="bVal3"></b></div>
+</div>
+<div class="l-foot" id="lFoot"><span id="lMetrc"></span><span id="lBrand"></span><span id="lPrice" hidden><small>OTD</small><b id="lPriceVal"></b></span></div>
 </div>
 </div></div>
 <div class="note">
@@ -222,7 +240,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
 <div class="field"><label for="pMode">Top of the card shows</label>
 <select id="pMode"><option value="tier">The tier name, like GOLD on flower</option><option value="name">The product name, with the tier in a box beside it</option><option value="brand">The brand, with the tier in a box beside it</option></select></div>
 <div class="field"><label for="pLayout">Card layout</label>
-<select id="pLayout"><option value="pct">Percent: THC % and terpenes</option><option value="mg">Milligrams: THC mg, per serving, servings, CBD</option></select></div>
+<select id="pLayout"><option value="pct">Percent: THC % and terpenes</option><option value="mg">Milligrams: THC mg, per serving, servings, CBD</option><option value="bundle">Bundle: out-the-door prices for 1, 2 and 3</option></select></div>
 <h3>Tiers and header colors</h3>
 <div class="tiers" id="pTiers"></div>
 <div><button type="button" class="btn" id="addTier">Add tier</button></div>
@@ -262,8 +280,12 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
       types: BASE_TYPES },
     { name: 'Beverage', mode: 'brand', brand: true, layout: 'mg', weights: ['5mg', '10mg', '25mg', '50mg', '100mg'],
       tiers: ['Soda', 'Seltzer', 'Lemonade', 'Tea', 'Shot', 'Syrup', 'Drink Mix'].map(function (n) { return { name: n, color: PLAIN }; }),
+      types: BASE_TYPES },
+    { name: 'Bundle', mode: 'name', brand: false, layout: 'bundle', weights: ['.5g', '.9g', '1g', '2g', '3.5g', '7g', '14g'],
+      tiers: ['Flower', 'Vape', 'Concentrate', 'Edible', 'Beverage'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES }
   ];
+  var LAYOUTS = ['pct', 'mg', 'bundle'];
   var TERPS = ['Myrcene', 'Limonene', 'Caryophyllene', 'Pinene', 'Linalool', 'Humulene', 'Terpinolene', 'Ocimene', 'Bisabolol', 'Terpineol', 'Nerolidol', 'Farnesene', 'Valencene', 'Camphene', 'Guaiol'];
   var $ = function (id) { return document.getElementById(id); };
 
@@ -288,7 +310,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
       }
       var weights = p.weights.map(function (w) { return String(w).trim().slice(0, 8); }).filter(Boolean);
       if (!p.name.trim() || !tiers.length || !weights.length) return;
-      out.push({ name: p.name.trim().slice(0, 14), mode: p.mode === 'name' || p.mode === 'brand' ? p.mode : 'tier', brand: !!p.brand, layout: p.layout === 'mg' ? 'mg' : 'pct', weights: weights, tiers: tiers, types: types });
+      out.push({ name: p.name.trim().slice(0, 14), mode: p.mode === 'name' || p.mode === 'brand' ? p.mode : 'tier', brand: !!p.brand, layout: LAYOUTS.indexOf(p.layout) >= 0 ? p.layout : 'pct', weights: weights, tiers: tiers, types: types });
     });
     return out.length ? out : null;
   }
@@ -361,8 +383,15 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
           localStorage.setItem(KEY, JSON.stringify(got));
           localStorage.setItem(KEY + '.beverage', '1');
         }
+        // One time: add the Bundle pricing card to a list saved before it existed.
+        if (!localStorage.getItem(KEY + '.bundle')) {
+          if (!got.some(function (p) { return p.name === 'Bundle'; })) got.push(JSON.parse(JSON.stringify(DEFAULTS[5])));
+          localStorage.setItem(KEY, JSON.stringify(got));
+          localStorage.setItem(KEY + '.bundle', '1');
+        }
         return clean(got);
       }
+      localStorage.setItem(KEY + '.bundle', '1');
       localStorage.setItem(KEY + '.caviar', '1');
       localStorage.setItem(KEY + '.beverage', '1');
       localStorage.setItem(KEY + '.edibleSizes', '1');
@@ -396,14 +425,16 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     $('tier').disabled = $('weight').disabled = $('type').disabled = !p;
     $('brandField').hidden = !(p && (p.brand || p.mode === 'brand'));
     $('brandLabel').textContent = p && p.mode === 'brand' ? 'Brand' : 'Brand (optional)';
-    var mg = !!(p && p.layout === 'mg');
-    Array.prototype.forEach.call(document.querySelectorAll('[data-layout]'), function (el) { el.hidden = (el.getAttribute('data-layout') === 'mg') !== mg; });
-    $('weightLabel').textContent = mg ? 'Package strength (optional)' : 'Weight';
-    $('strainLabel').textContent = mg ? 'Flavor or name' : 'Strain name';
+    var lay = p ? p.layout : 'pct', mg = lay === 'mg', bundle = lay === 'bundle';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-layout]'), function (el) { el.hidden = el.getAttribute('data-layout').split(' ').indexOf(lay) < 0; });
+    if (bundle) { $('type').value = ''; $('dom').value = ''; }
+    $('tierLabel').textContent = bundle ? 'Category' : 'Tier';
+    $('weightLabel').textContent = bundle ? 'Size (optional)' : mg ? 'Package strength (optional)' : 'Weight';
+    $('strainLabel').textContent = bundle ? 'Product name' : mg ? 'Flavor or name' : 'Strain name';
     $('thcLabel').textContent = mg ? 'Total THC mg' : 'Total THC %';
     $('thc').max = mg ? '9999' : '99.99';
     $('typeLabel').textContent = mg ? 'Type (optional)' : 'Type';
-    $('midPct').hidden = mg; $('midMg').hidden = !mg;
+    $('midPct').hidden = lay !== 'pct'; $('midMg').hidden = !mg; $('midBundle').hidden = !bundle; $('lFoot').hidden = bundle;
   }
   ['t1n', 't2n', 't3n'].forEach(function (id) { options($(id), TERPS, ''); $(id).options[0].textContent = '(none)'; });
 
@@ -418,6 +449,13 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     if (isNaN(n)) return '';
     n = Math.max(0, Math.min(9999, n));
     return String(Math.round(n * 100) / 100);
+  }
+  // Dollar amounts: whole dollars print as $45, anything else with cents as $124.50.
+  function money(v) {
+    var n = parseFloat(v);
+    if (isNaN(n)) return '';
+    n = Math.max(0, Math.min(9999.99, n));
+    return '$' + (n % 1 === 0 ? n.toFixed(0) : n.toFixed(2));
   }
   function fit(id, max, min) {
     var el = $(id), size = max;
@@ -452,8 +490,13 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     $('lWeight').hidden = !$('weight').value;
     $('lWeight').textContent = $('weight').value;
     var strain = $('strain').value.trim();
-    var mg = !!(p && p.layout === 'mg');
-    $('lStrain').textContent = strain || (mg ? 'Flavor or name' : 'Strain name');
+    var mg = !!(p && p.layout === 'mg'), bundle = !!(p && p.layout === 'bundle');
+    $('lStrain').textContent = strain || (bundle ? 'Product name' : mg ? 'Flavor or name' : 'Strain name');
+    if (bundle) [1, 2, 3].forEach(function (n) {
+      var v = money($('b' + n).value);
+      $('bVal' + n).textContent = v || (n === 1 ? '$--' : '');
+      $('bRow' + n).style.visibility = v || n === 1 ? 'visible' : 'hidden';
+    });
     $('lStrain').style.opacity = strain ? '1' : '.3';
     var typeColor = null;
     if (p) p.types.forEach(function (t) { if (t.name === type) typeColor = t.color; });
@@ -461,7 +504,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     var boxInk = function (c) { return inkFor(c) === '#FFFFFF' ? '#FFFFFF' : '#16181D'; };
     // Dominance is offered only for Hybrid, and prints as a strip under it in the dominant type's color.
     var isHybrid = type.toLowerCase() === 'hybrid';
-    $('domField').hidden = !isHybrid;
+    $('domField').hidden = !isHybrid || bundle;
     if (!isHybrid) $('dom').value = '';
     var dom = $('dom').value, domColor = typeColor;
     if (p && dom) p.types.forEach(function (t) { if (t.name.toLowerCase() === dom.toLowerCase()) domColor = t.color; });
@@ -491,9 +534,9 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     var m = $('metrc').value.replace(/\D/g, '');
     $('lMetrc').textContent = 'METRC ...' + (m || '-----');
     $('lBrand').textContent = p && p.brand && p.mode !== 'brand' ? brand : '';
-    var price = parseFloat($('price').value);
-    $('lPrice').hidden = isNaN(price);
-    if (!isNaN(price)) { price = Math.max(0, Math.min(9999.99, price)); $('lPriceVal').textContent = '$' + (price % 1 === 0 ? price.toFixed(0) : price.toFixed(2)); }
+    var price = money($('price').value);
+    $('lPrice').hidden = !price;
+    $('lPriceVal').textContent = price;
     fitText();
   }
 
@@ -513,7 +556,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
   });
 
   function clearForm() {
-    ['strain', 'brand', 'thc', 'terps', 't1p', 't2p', 't3p', 'metrc', 'price', 'perPiece', 'pieces', 'cbd', 'type', 'dom', 't1n', 't2n', 't3n', 'tier', 'weight'].forEach(function (id) { $(id).value = ''; });
+    ['strain', 'brand', 'thc', 'terps', 't1p', 't2p', 't3p', 'metrc', 'price', 'b1', 'b2', 'b3', 'perPiece', 'pieces', 'cbd', 'type', 'dom', 't1n', 't2n', 't3n', 'tier', 'weight'].forEach(function (id) { $(id).value = ''; });
     fillProducts('');
     setProduct();
     customBar = false;
@@ -526,6 +569,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     var need = [['product', 'Product'], ['tier', 'Tier'], ['weight', 'Weight'], ['type', 'Type'], ['strain', 'Strain name'], ['thc', 'Total THC'], ['metrc', 'METRC tag']];
     var pNow = find($('product').value);
     if (pNow && pNow.mode === 'brand') need.splice(1, 0, ['brand', 'Brand']);
+    if (pNow && pNow.layout === 'bundle') need = [['product', 'Product'], ['tier', 'Category'], ['strain', 'Product name'], ['b1', 'Price for 1']];
     if (pNow && pNow.layout === 'mg') need = need.filter(function (n) { return n[0] !== 'type' && n[0] !== 'weight'; }).map(function (n) {
       return n[0] === 'strain' ? ['strain', 'Flavor or name'] : n;
     });
