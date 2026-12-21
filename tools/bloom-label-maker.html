@@ -282,7 +282,10 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
       tiers: ['Soda', 'Seltzer', 'Lemonade', 'Tea', 'Shot', 'Syrup', 'Drink Mix'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES },
     { name: 'Bundle', mode: 'name', brand: false, layout: 'bundle', weights: ['.5g', '.9g', '1g', '2g', '3.5g', '7g', '14g'],
-      tiers: ['Flower', 'Vape', 'Concentrate', 'Edible', 'Beverage'].map(function (n) { return { name: n, color: PLAIN }; }),
+      tiers: ['Flower', 'Preroll', 'Vape', 'Concentrate', 'Edible', 'Beverage'].map(function (n) { return { name: n, color: PLAIN }; }),
+      types: BASE_TYPES },
+    { name: 'Preroll', mode: 'name', brand: true, layout: 'pct', weights: ['.5g', '.75g', '1g', '1.5g', '2g'],
+      tiers: ['Classic', 'Infused', 'Mini', 'Blunt'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES }
   ];
   var LAYOUTS = ['pct', 'mg', 'bundle'];
@@ -389,8 +392,19 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
           localStorage.setItem(KEY, JSON.stringify(got));
           localStorage.setItem(KEY + '.bundle', '1');
         }
+        // One time: add the Preroll product, and Preroll as a Bundle category.
+        if (!localStorage.getItem(KEY + '.preroll')) {
+          if (!got.some(function (p) { return p.name === 'Preroll'; })) got.push(JSON.parse(JSON.stringify(DEFAULTS[6])));
+          got.forEach(function (p) {
+            if (p.name === 'Bundle' && p.layout === 'bundle' && !p.tiers.some(function (t) { return t.name.toLowerCase() === 'preroll'; }))
+              p.tiers.splice(Math.min(1, p.tiers.length), 0, { name: 'Preroll', color: p.tiers.length ? p.tiers[0].color : PLAIN });
+          });
+          localStorage.setItem(KEY, JSON.stringify(got));
+          localStorage.setItem(KEY + '.preroll', '1');
+        }
         return clean(got);
       }
+      localStorage.setItem(KEY + '.preroll', '1');
       localStorage.setItem(KEY + '.bundle', '1');
       localStorage.setItem(KEY + '.caviar', '1');
       localStorage.setItem(KEY + '.beverage', '1');
