@@ -284,8 +284,8 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     { name: 'Bundle', mode: 'name', brand: false, layout: 'bundle', weights: ['.5g', '.9g', '1g', '2g', '3.5g', '7g', '14g'],
       tiers: ['Flower', 'Preroll', 'Vape', 'Concentrate', 'Edible', 'Beverage'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES },
-    { name: 'Preroll', mode: 'name', brand: true, layout: 'pct', weights: ['.5g', '.75g', '1g', '1.5g', '2g'],
-      tiers: ['Classic', 'Infused', 'Mini', 'Blunt'].map(function (n) { return { name: n, color: PLAIN }; }),
+    { name: 'Preroll', mode: 'brand', brand: true, layout: 'pct', weights: ['.35g', '.5g', '.75g', '1g', '1.5g', '2g', '3.5g'],
+      tiers: ['Classic', 'Infused', 'Mini', 'Blunt', '10 Pack'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES }
   ];
   var LAYOUTS = ['pct', 'mg', 'bundle'];
@@ -402,8 +402,21 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
           localStorage.setItem(KEY, JSON.stringify(got));
           localStorage.setItem(KEY + '.preroll', '1');
         }
+        // One time: Preroll leads with the brand and gains the 10 Pack tier and the .35g and 3.5g sizes (Squatch Walkers).
+        if (!localStorage.getItem(KEY + '.prerollPacks')) {
+          got.forEach(function (p) {
+            if (p.name !== 'Preroll') return;
+            if (p.mode === 'name') p.mode = 'brand';
+            if (!p.tiers.some(function (t) { return t.name.toLowerCase() === '10 pack'; })) p.tiers.push({ name: '10 Pack', color: p.tiers.length ? p.tiers[p.tiers.length - 1].color : PLAIN });
+            if (p.weights.indexOf('.35g') < 0) p.weights.unshift('.35g');
+            if (p.weights.indexOf('3.5g') < 0) p.weights.push('3.5g');
+          });
+          localStorage.setItem(KEY, JSON.stringify(got));
+          localStorage.setItem(KEY + '.prerollPacks', '1');
+        }
         return clean(got);
       }
+      localStorage.setItem(KEY + '.prerollPacks', '1');
       localStorage.setItem(KEY + '.preroll', '1');
       localStorage.setItem(KEY + '.bundle', '1');
       localStorage.setItem(KEY + '.caviar', '1');
