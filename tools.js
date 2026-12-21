@@ -18,7 +18,7 @@ window.TOOLS = [
     "kind": "app",
     "path": "tools/bloom-label-maker.html",
     "category": "Labels",
-    "description": "Make and print 2.25 x 2 in shelf labels for flower, prerolls, vape, concentrate, edibles, beverages and bundle pricing.",
+    "description": "Make and print 2.25 x 2 in labels: shelf cards for every product type, bundle pricing and storage box labels.",
     "added": "2026-12-19",
     "pinned": true
   },
