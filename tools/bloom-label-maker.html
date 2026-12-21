@@ -79,13 +79,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <h2 data-layout="pct mg">Lab results</h2>
 <div class="grid" data-layout="pct mg">
 <div class="field"><label for="thc" id="thcLabel">Total THC %</label><input id="thc" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
-<div class="field" data-layout="pct"><label for="terps">Total terpenes %</label><input id="terps" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
+<div class="field" data-layout="pct"><label for="terps">Total terpenes % (optional)</label><input id="terps" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
+<div class="field" data-layout="pct"><label for="cbdPct">Total CBD % (optional)</label><input id="cbdPct" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div>
 <div class="field" data-layout="mg" hidden><label for="perPiece">THC per serving mg (optional)</label><input id="perPiece" type="number" inputmode="decimal" min="0" max="9999" step="0.01"></div>
 <div class="field" data-layout="mg" hidden><label for="pieces">Servings in package (optional)</label><input id="pieces" type="number" inputmode="numeric" min="0" max="999" step="1"></div>
 <div class="field" data-layout="mg" hidden><label for="cbd">Total CBD mg (optional)</label><input id="cbd" type="number" inputmode="decimal" min="0" max="9999" step="0.01"></div>
 </div>
 
-<h2 data-layout="pct">Top terpenes</h2>
+<h2 data-layout="pct">Top terpenes (optional)</h2>
 <div class="terp" data-layout="pct"><div class="num" aria-hidden="true">1</div>
 <div class="field"><label for="t1n">Terpene 1</label><select id="t1n"></select></div>
 <div class="field"><label for="t1p">%</label><input id="t1p" type="number" inputmode="decimal" min="0" max="99.99" step="0.01"></div></div>
@@ -162,6 +163,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 .l-brow:first-of-type{border-top:0}
 .l-brow span{font-size:46px;font-weight:700;letter-spacing:1px}
 .l-brow b{font-size:72px;font-weight:800;line-height:1}
+.l-pair{border-top:2px solid #C9CDD4;padding-top:6px;display:flex;flex-direction:column;gap:2px}
+.l-pair div{display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap}
+.l-pair span{font-size:28px;font-weight:700;letter-spacing:1px}
+.l-pair b{font-size:32px;font-weight:700}
+.l-totals{gap:16px}
+.l-tot{display:flex;flex-direction:column}
+.l-tot b{font-size:46px;font-weight:800;line-height:1.1}
 .l-kv{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;white-space:nowrap}
 .l-kv span{font-size:30px;font-weight:600;letter-spacing:1px}
 .l-kv b{font-size:38px;font-weight:800}
@@ -182,13 +190,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="l-mid" id="midPct">
 <div class="l-left">
 <div><div class="l-cap">TOTAL THC</div><div class="l-thc"><b id="lThc"></b><span>%</span></div></div>
-<div class="l-tt"><span class="l-cap">TOTAL TERPS</span><b id="lTerps"></b></div>
+<div class="l-tt" id="ttOne"><span class="l-cap" id="ttCap">TOTAL TERPS</span><b id="lTerps"></b></div>
+<div class="l-pair" id="ttTwo" hidden><div><span>TERPS</span><b id="pTerps"></b></div><div><span>CBD</span><b id="pCbd"></b></div></div>
 </div>
-<div class="l-right">
+<div class="l-right" id="rTerps">
 <div class="l-cap">TOP TERPENES</div>
 <div class="l-row"><i>1</i><span id="l1n"></span><b id="l1p"></b></div>
 <div class="l-row"><i>2</i><span id="l2n"></span><b id="l2p"></b></div>
 <div class="l-row"><i>3</i><span id="l3n"></span><b id="l3p"></b></div>
+</div>
+<div class="l-right l-totals" id="rTotals" hidden>
+<div class="l-tot" id="rCbdBox"><span class="l-cap">TOTAL CBD</span><b id="rCbd"></b></div>
+<div class="l-tot" id="rTerpBox"><span class="l-cap">TOTAL TERPS</span><b id="rTerp"></b></div>
 </div>
 </div>
 <div class="l-mid" id="midMg" hidden>
@@ -583,10 +596,22 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
       $('mCbd').textContent = cbd ? cbd + 'mg' : ''; $('mCbd').parentNode.style.visibility = cbd ? 'visible' : 'hidden';
     }
     $('lThc').textContent = pct($('thc').value, '--.--');
-    $('lTerps').textContent = pct($('terps').value, '-.--') + '%';
+    // Terpenes and CBD are optional: only what was entered prints, and nothing is left as an empty placeholder.
+    var terpsV = pct($('terps').value, ''), cbdV = pct($('cbdPct').value, '');
+    var anyTerp = !!($('t1n').value || $('t2n').value || $('t3n').value);
+    $('rTerps').hidden = !anyTerp;
+    $('ttTwo').hidden = !(anyTerp && terpsV && cbdV);
+    $('ttOne').hidden = !(anyTerp && (terpsV || cbdV) && !(terpsV && cbdV));
+    $('ttCap').textContent = terpsV ? 'TOTAL TERPS' : 'TOTAL CBD';
+    $('lTerps').textContent = (terpsV || cbdV) + '%';
+    $('pTerps').textContent = terpsV + '%'; $('pCbd').textContent = cbdV + '%';
+    $('rTotals').hidden = anyTerp || !(terpsV || cbdV);
+    $('rCbdBox').hidden = !cbdV; $('rCbd').textContent = cbdV + '%';
+    $('rTerpBox').hidden = !terpsV; $('rTerp').textContent = terpsV + '%';
     [1, 2, 3].forEach(function (i) {
       var name = $('t' + i + 'n').value;
       $('l' + i + 'n').textContent = name;
+      $('l' + i + 'n').parentNode.style.visibility = name ? 'visible' : 'hidden';
       $('l' + i + 'p').textContent = name ? pct($('t' + i + 'p').value, '-.--') + '%' : '';
     });
     var m = $('metrc').value.replace(/\D/g, '');
@@ -614,7 +639,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
   });
 
   function clearForm() {
-    ['strain', 'brand', 'thc', 'terps', 't1p', 't2p', 't3p', 'metrc', 'price', 'items', 'b1', 'b2', 'b3', 'perPiece', 'pieces', 'cbd', 'type', 'dom', 't1n', 't2n', 't3n', 'tier', 'weight'].forEach(function (id) { $(id).value = ''; });
+    ['strain', 'brand', 'thc', 'terps', 't1p', 't2p', 't3p', 'metrc', 'price', 'cbdPct', 'items', 'b1', 'b2', 'b3', 'perPiece', 'pieces', 'cbd', 'type', 'dom', 't1n', 't2n', 't3n', 'tier', 'weight'].forEach(function (id) { $(id).value = ''; });
     fillProducts('');
     setProduct();
     customBar = false;
