@@ -305,7 +305,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     { name: 'Bundle', mode: 'name', brand: false, layout: 'bundle', weights: ['.5g', '.9g', '1g', '2g', '3.5g', '7g', '14g'],
       tiers: ['Flower', 'Preroll', 'Vape', 'Concentrate', 'Edible', 'Beverage'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES },
-    { name: 'Preroll', mode: 'brand', brand: true, layout: 'pct', weights: ['.35g', '.5g', '.75g', '1g', '1.5g', '2g', '3.5g'],
+    { name: 'Preroll', mode: 'brand', brand: true, layout: 'pct', weights: ['.35g', '.5g', '.75g', '1g', '1.5g', '2g', '3.5g', '4g'],
       tiers: ['Classic', 'Infused', 'Mini', 'Blunt', '5 Pack', '10 Pack'].map(function (n) { return { name: n, color: PLAIN }; }),
       types: BASE_TYPES },
     { name: 'Storage', mode: 'name', brand: false, layout: 'storage', weights: ['.35g', '.5g', '.9g', '1g', '2g', '3.5g', '7g', '14g'],
@@ -456,8 +456,15 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
           localStorage.setItem(KEY, JSON.stringify(got));
           localStorage.setItem(KEY + '.preroll5', '1');
         }
+        // One time: add the 4g size to a saved Preroll product (5 packs).
+        if (!localStorage.getItem(KEY + '.preroll4g')) {
+          got.forEach(function (p) { if (p.name === 'Preroll' && p.weights.indexOf('4g') < 0) p.weights.push('4g'); });
+          localStorage.setItem(KEY, JSON.stringify(got));
+          localStorage.setItem(KEY + '.preroll4g', '1');
+        }
         return clean(got);
       }
+      localStorage.setItem(KEY + '.preroll4g', '1');
       localStorage.setItem(KEY + '.preroll5', '1');
       localStorage.setItem(KEY + '.storage', '1');
       localStorage.setItem(KEY + '.prerollPacks', '1');
