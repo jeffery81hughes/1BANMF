@@ -66,6 +66,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 <div class="field"><label for="product">Product</label><select id="product"></select></div>
 <div class="field"><label for="tier" id="tierLabel">Tier</label><select id="tier"></select></div>
 <div class="field"><label for="weight" id="weightLabel">Weight</label><select id="weight"></select></div>
+<div class="field" id="weightCustomField" hidden><label for="weightCustom">Custom weight</label><input id="weightCustom" type="text" maxlength="8" placeholder="2.4g"></div>
 <div class="field" data-layout="pct mg"><label for="type" id="typeLabel">Type</label>
 <select id="type"></select></div>
 <div class="field" id="domField" hidden><label for="dom">Dominance (optional)</label>
@@ -494,11 +495,21 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     list.forEach(function (t) { var o = document.createElement('option'); o.textContent = t; sel.appendChild(o); });
     sel.value = list.indexOf(keep) >= 0 ? keep : '';
   }
+  // Weight can be picked from the product's list or typed. A bare number gets the product's unit added.
+  var CUSTOM = '__custom__';
+  function weightText() {
+    if ($('weight').value !== CUSTOM) return $('weight').value;
+    var t = $('weightCustom').value.trim(), p = find($('product').value);
+    if (/^\d*\.?\d+$/.test(t)) t += p && p.layout === 'mg' ? 'mg' : 'g';
+    return t;
+  }
   function fillProducts(keep) { options($('product'), products.map(function (p) { return p.name; }), keep); }
   function setProduct() {
     var p = find($('product').value);
     options($('tier'), p ? p.tiers.map(function (t) { return t.name; }) : [], $('tier').value);
+    var hadCustom = $('weight').value === CUSTOM;
     options($('weight'), p ? p.weights : [], $('weight').value);
+    if (p) { var co = document.createElement('option'); co.value = CUSTOM; co.textContent = 'Custom...'; $('weight').appendChild(co); if (hadCustom) $('weight').value = CUSTOM; }
     options($('type'), p ? p.types.map(function (t) { return t.name; }) : [], $('type').value);
     $('tier').disabled = $('weight').disabled = $('type').disabled = !p;
     $('brandField').hidden = !(p && (p.brand || p.mode === 'brand'));
@@ -568,8 +579,9 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
     $('lTier').textContent = p ? (p.mode === 'brand' ? (brand || p.name) : byName ? p.name : tierName) : '';
     $('lSub').hidden = !(byName && tierName);
     $('lSub').textContent = tierName;
-    $('lWeight').hidden = !$('weight').value;
-    $('lWeight').textContent = $('weight').value;
+    $('weightCustomField').hidden = $('weight').value !== CUSTOM;
+    $('lWeight').hidden = !weightText();
+    $('lWeight').textContent = weightText();
     var strain = $('strain').value.trim();
     var mg = !!(p && p.layout === 'mg'), bundle = !!(p && p.layout === 'bundle'), storage = !!(p && p.layout === 'storage');
     $('lStrain').textContent = strain || (storage ? 'Main title' : bundle ? 'Product name' : mg ? 'Flavor or name' : 'Strain name');
@@ -659,7 +671,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
   });
 
   function clearForm() {
-    ['strain', 'brand', 'thc', 'terps', 't1p', 't2p', 't3p', 'metrc', 'price', 'cbdPct', 'items', 'b1', 'b2', 'b3', 'perPiece', 'pieces', 'cbd', 'type', 'dom', 't1n', 't2n', 't3n', 'tier', 'weight'].forEach(function (id) { $(id).value = ''; });
+    ['strain', 'brand', 'thc', 'terps', 't1p', 't2p', 't3p', 'metrc', 'price', 'cbdPct', 'items', 'b1', 'b2', 'b3', 'perPiece', 'pieces', 'cbd', 'type', 'dom', 't1n', 't2n', 't3n', 'tier', 'weight', 'weightCustom'].forEach(function (id) { $(id).value = ''; });
     fillProducts('');
     setProduct();
     customBar = false;
@@ -677,7 +689,7 @@ dialog::backdrop{background:rgba(10,12,16,.55)}
       return n[0] === 'strain' ? ['strain', 'Flavor or name'] : n;
     });
     if (pNow && pNow.layout === 'storage') need = [['product', 'Product'], ['strain', 'Main title'], ['items', 'At least one name in the box']];
-    var miss = need.filter(function (n) { return !$(n[0]).value.trim(); }).map(function (n) { return n[1]; });
+    var miss = need.filter(function (n) { return n[0] === 'weight' ? !weightText() : !$(n[0]).value.trim(); }).map(function (n) { return n[1]; });
     if (miss.length) {
       $('missing').textContent = 'Fill these in before printing: ' + miss.join(', ') + '.';
       $('missing').hidden = false;
