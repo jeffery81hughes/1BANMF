@@ -30,3 +30,9 @@ Unlisted is not private. Anyone with the address can open the site, and the repo
 - `/` jumps to search
 - `Esc` clears the search, or closes the open tool
 - Each tool has its own address (`#/t/its-id`) that you can bookmark
+
+## Password lock
+
+The **Lock** button in the deck sets, changes or removes a password screen for the deck. The deck saves the setting to `lock.js` through the same GitHub connection that uploads use. Only a salted fingerprint of the password is stored, never the password.
+
+This keeps out casual visitors only. The repository is public, so every file can still be read on GitHub, and a tool's own address (`tools/...`) opens without the password.

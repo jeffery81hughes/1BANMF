@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#000000">
-<meta name="build" content="2026-12-28.3">
+<meta name="build" content="2026-12-28.4">
 <title>Tool Deck</title>
 <style>
 :root{
@@ -141,7 +141,22 @@ dialog .hint{color:var(--dim);font-size:14px;margin:6px 0 0}
 dialog .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
 dialog .go{background:var(--app);border-color:var(--app);color:#2a1c00;font-weight:600}
 dialog .go[disabled]{opacity:.5;cursor:default}
-#msg{min-height:1.45em;margin:14px 0 0}
+#msg,#lmsg{min-height:1.45em;margin:14px 0 0}
+#lmsg.bad{color:#ff9a8a}
+#lockdlg .acts{flex-wrap:wrap}
+/* password screen: shown before anything else when the deck has a password */
+body.gated > :not(#gate){display:none}
+#gate[hidden]{display:none}
+#gate{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:var(--hull);overflow:auto}
+#gate form{width:min(380px,100%);background:var(--panel);border:1px solid var(--seam);border-top:3px solid var(--app);border-radius:3px;padding:24px}
+#gate h2{font-size:26px;font-weight:600;margin:0 0 4px}
+#gate p{margin:0;color:var(--dim)}
+#gate label{display:block;color:var(--dim);font-size:15px;margin:16px 0 4px}
+#gate input[type=password]{width:100%;background:var(--hull);border:1px solid var(--seam);border-radius:3px;color:var(--ink);font:inherit;padding:10px}
+#gate .tick{display:flex;align-items:center;gap:8px;color:var(--ink);margin:14px 0 0}
+#gate button{width:100%;margin-top:18px;padding:10px;font:inherit;font-weight:600;background:var(--app);border:1px solid var(--app);border-radius:3px;color:#2a1c00;cursor:pointer}
+#gate button[disabled]{opacity:.5;cursor:default}
+#gmsg{min-height:1.45em;margin-top:12px!important;color:#ff9a8a!important}
 #msg.bad{color:#ff9a8a}
 
 @media (max-width:760px){
@@ -171,6 +186,17 @@ dialog .go[disabled]{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
+<div id="gate" hidden>
+  <form id="gf" autocomplete="off">
+    <h2>Tool Deck</h2>
+    <p>This deck is locked.</p>
+    <label for="gpw">Password</label>
+    <input id="gpw" type="password" required autocomplete="current-password">
+    <label class="tick"><input id="gstay" type="checkbox" checked> Stay unlocked on this device</label>
+    <button type="submit" id="ggo">Unlock</button>
+    <p id="gmsg" role="alert"></p>
+  </form>
+</div>
 <header class="strip">
   <h1><a href="#/" id="site">Tool Deck</a></h1>
   <p class="tally" id="tally"></p>
@@ -183,6 +209,7 @@ dialog .go[disabled]{opacity:.5;cursor:default}
     <button class="btn" type="button" id="menu" data-ic="grid" aria-expanded="false" aria-controls="roster">All tools</button>
     <a class="btn" href="#/organise" data-ic="sliders">Organise</a>
     <button class="btn" type="button" id="up" data-ic="upload">Upload a tool</button>
+    <button class="btn" type="button" id="lockbtn" data-ic="lock">Lock</button>
   </div>
 </header>
 
@@ -221,6 +248,25 @@ dialog .go[disabled]{opacity:.5;cursor:default}
   </form>
 </dialog>
 
+<dialog id="lockdlg" aria-labelledby="lockh">
+  <form id="lf" autocomplete="off">
+    <h2 id="lockh">Password lock</h2>
+    <p class="hint" id="lstate"></p>
+    <p class="hint">A password screen keeps out people who find the link. It is not strong security: the files are still public on GitHub, and a tool's own address still opens without it.</p>
+    <label for="lnew">New password</label>
+    <input id="lnew" type="password" autocomplete="new-password" minlength="6" required>
+    <label for="lagain">Type it again</label>
+    <input id="lagain" type="password" autocomplete="new-password" minlength="6" required>
+    <p id="lmsg" role="status"></p>
+    <div class="acts">
+      <button type="button" class="btn" id="lclose">Close</button>
+      <button type="button" class="btn" id="lnow" hidden>Lock this device now</button>
+      <button type="button" class="btn" id="lremove" hidden>Remove password</button>
+      <button type="submit" class="btn go" id="lgo">Set password</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="deck">
   <nav class="roster" id="roster" aria-label="Tools">
     <div class="find"><input id="q" type="search" placeholder="Find a tool (press /)" aria-label="Find a tool" autocomplete="off"></div>
@@ -232,11 +278,58 @@ dialog .go[disabled]{opacity:.5;cursor:default}
 <script>
 // Load the tool list fresh on every visit, so a saved change is never hidden by the browser's cached copy.
 (function(){
-  var s = document.createElement('script');
-  s.src = 'tools.js?v=' + Date.now();
-  s.onload = s.onerror = boot;
-  document.head.appendChild(s);
+  function load(src, done){
+    var s = document.createElement('script');
+    s.src = src + '?v=' + Date.now();
+    s.onload = function(){ done(true); }; s.onerror = function(){ done(false); };
+    document.head.appendChild(s);
+  }
+  // The password setting loads first. If it cannot be fetched (offline), the last one this browser saw is used.
+  load('lock.js', function(ok){
+    try {
+      if (ok) localStorage.setItem('tooldeck.lock', JSON.stringify(window.DECK_LOCK || null));
+      else window.DECK_LOCK = JSON.parse(localStorage.getItem('tooldeck.lock'));
+    } catch (e) {}
+    load('tools.js', function(){ gate(boot); });
+  });
 })();
+
+/* ---------- password screen ----------
+   lock.js holds a salted, stretched fingerprint of the password, never the password itself.
+   This stops casual visitors only: everything here is public on GitHub. */
+var UNLOCK = 'tooldeck.unlock';
+function b64bytes(b){ var bin = atob(b), a = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+function bytesb64(a){ var out = '', i; for (i = 0; i < a.length; i++) out += String.fromCharCode(a[i]); return btoa(out); }
+function lockHash(password, salt, iter){
+  if (!window.crypto || !crypto.subtle) return Promise.reject(new Error('nocrypto'));
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']).then(function(key){
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64bytes(salt), iterations: iter, hash: 'SHA-256' }, key, 256);
+  }).then(function(bits){ return bytesb64(new Uint8Array(bits)); });
+}
+function gate(next){
+  var L = window.DECK_LOCK, have = null, el = function(id){ return document.getElementById(id); };
+  try { have = localStorage.getItem(UNLOCK) || sessionStorage.getItem(UNLOCK); } catch (e) {}
+  if (!L || !L.hash || have === L.hash) { next(); return; }
+  document.body.classList.add('gated');
+  el('gate').hidden = false;
+  el('gpw').focus();
+  el('gf').addEventListener('submit', function(e){
+    e.preventDefault();
+    el('ggo').disabled = true; el('gmsg').textContent = '';
+    lockHash(el('gpw').value, L.salt, L.iter).then(function(h){
+      el('ggo').disabled = false;
+      if (h !== L.hash) { el('gmsg').textContent = 'That password is not right.'; el('gpw').select(); return; }
+      try { (el('gstay').checked ? localStorage : sessionStorage).setItem(UNLOCK, h); } catch (e) {}
+      el('gpw').value = '';
+      el('gate').hidden = true;
+      document.body.classList.remove('gated');
+      next();
+    }).catch(function(){
+      el('ggo').disabled = false;
+      el('gmsg').textContent = 'This browser could not check the password. Open the deck at its https address.';
+    });
+  });
+}
 
 function boot(){
   // A change saved from this browser takes about a minute to publish. Until the published list catches up, show the saved one.
@@ -269,6 +362,7 @@ function boot(){
     folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
     print: '<path d="M7 8V3h10v5M7 17H4V9h16v8h-3"/><path d="M7 14h10v7H7z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8z"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     money: '<circle cx="12" cy="12" r="9"/><path d="M15 9c-.5-1-1.600-1.500-3-1.500-1.700 0-3 .8-3 2.200 0 3 6 1.600 6 4.600 0 1.400-1.300 2.200-3 2.200-1.400 0-2.500-.5-3-1.500M12 5.500v13"/>',
@@ -479,6 +573,61 @@ function boot(){
     if (sha) body.sha = sha;
     return gh(c, path, { method: 'PUT', body: JSON.stringify(body) });
   }
+
+  /* ---------- password lock: set, change or remove the deck's password ---------- */
+  var ldlg = $('lockdlg');
+  function lsay(text, bad){ $('lmsg').textContent = text; $('lmsg').className = bad ? 'bad' : ''; }
+  function lockView(){
+    var on = !!(window.DECK_LOCK && window.DECK_LOCK.hash);
+    $('lstate').textContent = on ? 'The deck has a password. Set a new one here to change it.' : 'The deck has no password yet.';
+    $('lgo').textContent = on ? 'Change password' : 'Set password';
+    $('lremove').hidden = $('lnow').hidden = !on;
+  }
+  function saveLock(lock, note, done){
+    var c = readCfg();
+    if (!c.owner || !c.repo || !c.branch || !c.token) { lsay('Save your GitHub connection first: open Upload a tool, then GitHub connection.', true); return; }
+    $('lgo').disabled = $('lremove').disabled = true; lsay('Saving…');
+    var text = '// Password setting for the Tool Deck. Written by the deck itself: use the Lock button to change it.\nwindow.DECK_LOCK = ' + JSON.stringify(lock) + ';\n';
+    gh(c, 'lock.js').then(function(cur){
+      return put(c, 'lock.js', toB64(new TextEncoder().encode(text)), cur && cur.sha, note);
+    }).then(function(){
+      window.DECK_LOCK = lock;
+      try { localStorage.setItem('tooldeck.lock', JSON.stringify(lock)); } catch (e) {}
+      $('lgo').disabled = $('lremove').disabled = false;
+      done();
+    }).catch(function(err){
+      $('lgo').disabled = $('lremove').disabled = false;
+      lsay(err && err.message && err.name !== 'TypeError' ? err.message : 'Could not reach GitHub. Check your connection and try again.', true);
+    });
+  }
+  $('lockbtn').onclick = function(){ $('lnew').value = $('lagain').value = ''; lsay(''); lockView(); ldlg.showModal(); };
+  $('lclose').onclick = function(){ ldlg.close(); };
+  $('lf').addEventListener('submit', function(e){
+    e.preventDefault();
+    var pw = $('lnew').value;
+    if (pw.length < 6) { lsay('Use at least 6 characters.', true); return; }
+    if (pw !== $('lagain').value) { lsay('The two passwords do not match.', true); return; }
+    var salt = bytesb64(crypto.getRandomValues(new Uint8Array(16))), iter = 200000;
+    lsay('Working…');
+    lockHash(pw, salt, iter).then(function(h){
+      saveLock({ v: 1, salt: salt, iter: iter, hash: h }, 'Set the Tool Deck password', function(){
+        try { localStorage.setItem(UNLOCK, h); } catch (e) {}   // this device stays unlocked
+        $('lnew').value = $('lagain').value = '';
+        lockView();
+        lsay('Password saved. Other devices will be asked for it within a few minutes.');
+      });
+    }).catch(function(){ lsay('This browser could not set a password. Open the deck at its https address.', true); });
+  });
+  var armed = false;
+  $('lremove').onclick = function(){
+    if (!armed) { armed = true; lsay('Press Remove password again to take the password off the deck.'); return; }
+    armed = false;
+    saveLock(null, 'Remove the Tool Deck password', function(){ lockView(); lsay('Password removed. The deck is open to anyone with the link.'); });
+  };
+  $('lnow').onclick = function(){
+    try { localStorage.removeItem(UNLOCK); sessionStorage.removeItem(UNLOCK); } catch (e) {}
+    location.reload();
+  };
 
   $('up').onclick = function(){
     var c = readCfg(), g = guess();
@@ -720,7 +869,7 @@ function boot(){
     fetch(location.pathname, { cache: 'reload' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
       var m = t.match(/name="build" content="([^"]+)"/); if (!m || m[1] === BUILD) return;
       var tried = null; try { tried = sessionStorage.getItem('tooldeck.tried'); } catch (e) {}
-      var idle = !currentId() && location.hash !== '#/organise' && !dlg.open;
+      var idle = !currentId() && location.hash !== '#/organise' && !dlg.open && !ldlg.open;
       // on the home screen, load the new version straight away (once per version, so it can never loop)
       if (idle && tried !== m[1]) { try { sessionStorage.setItem('tooldeck.tried', m[1]); location.reload(); return; } catch (e) {} }
       $('fresh').hidden = false;   // busy in a tool, or a plain reload did not take: let the person choose when
